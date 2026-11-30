@@ -94,8 +94,9 @@ const ZharoAuth = (() => {
       id_token: response.credential || "",
     });
     const q = new URLSearchParams(location.search);
-    const next = q.get("next") || "cargar.html";
-    location.href = /^[\w.-]+\.html(\?.*)?$/.test(next) ? next : "cargar.html";
+    // Sin destino pedido, va al menú principal (index); si venía de una pantalla, vuelve a esa.
+    const next = q.get("next");
+    location.href = next && /^[\w.-]+\.html(\?.*)?$/.test(next) ? next : "index.html";
   }
 
   async function initGoogleButton(elId) {
