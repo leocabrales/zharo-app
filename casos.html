@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Mis consultas</title>
-  <link rel="stylesheet" href="css/app.css?v=roboto1">
+  <link rel="stylesheet" href="css/app.css?v=tabla2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -45,7 +45,7 @@
         <select id="fltFecha"><option value="todos" selected>Fecha: todas</option><option value="hoy">Hoy</option><option value="7">7 días</option><option value="30">30 días</option></select>
         <select id="fltCanal"><option value="cualquiera">Canal: cualquiera</option><option value="columbia">Columbia</option><option value="galicia">Galicia</option><option value="creditcar">CreditCar</option><option value="nacion">Nación</option></select>
         <select id="fltRes"><option value="todos">Resultado: todos</option><option value="aprobado">Pre aprobado</option><option value="sujeto_analisis">Sujeto a análisis</option><option value="sin_oferta">Sin oferta</option><option value="error">Error temporal</option><option value="sin_consultar">Sin consultar</option><option value="pendiente">Cotizando</option></select>
-        <select id="fltSeg"><option value="todos">Seguimiento: todos</option><option value="nueva">Nueva</option><option value="presentado">Presentado</option><option value="liquidado">Liquidado</option><option value="cayo">Cayó</option></select>
+        <select id="fltSeg" hidden><option value="todos">todos</option></select>
         <button type="button" class="ops-btn primary" id="fltSearch">Buscar</button><button type="button" class="ops-clear" id="fltClear">Limpiar</button>
       </div>
         </div>
@@ -129,13 +129,21 @@
       function renderList(casos) {
         $("listCount").textContent = `Mostrando ${casos.length} ${casos.length === 1 ? "consulta" : "consultas"}`;
         if (!casos.length) { lista.innerHTML = `<p class="muted ops-empty">No hay consultas con estos filtros. <a href="cargar.html">Cargar una cotización</a></p>`; return; }
-        lista.innerHTML = `<div class="q-list">` + casos.map((c, i) => {
+        const nombreLimpio = (c) => {
+          const n = String(c.nombre || c.cliente || "").trim().replace(/\s+/g, " ");
+          if (!n) return "Sin nombre";
+          return n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, p, l) => p + l.toUpperCase());
+        };
+        lista.innerHTML = `<div class="q-list">
+          <div class="q-head" aria-hidden="true"><span>Agencia</span><span>Cliente</span><span>Fecha</span><span>Resultado</span><span></span></div>` + casos.map((c, i) => {
           const ov = ZharoCasos.overallStatus(c);
           const href = "consulta.html?id=" + encodeURIComponent(c.id);
           return `<article class="q-card" data-i="${i}">
-            <div class="q-top"><span class="q-ag">${esc(c.agencia || "—")}</span><span class="q-pills"><span class="ops-st ${ZharoCasos.pillClass(ov)}">${esc(ZharoCasos.stateLabel(ov))}</span>${ZharoSeguimiento.pillHtml(c.id)}</span></div>
-            <div class="q-cli">${esc(ZharoCasos.clientLabel(c))}</div>
-            <div class="q-bot"><span class="q-date">${ZharoCasos.fmtWhen(c.fecha_hora)}</span><a class="q-more" href="${href}">Ver más</a></div>
+            <span class="q-ag">${esc(c.agencia || "—")}</span>
+            <span class="q-cli">${esc(nombreLimpio(c))}</span>
+            <span class="q-date">${ZharoCasos.fmtWhen(c.fecha_hora)}</span>
+            <span class="q-st st-${ZharoCasos.pillClass(ov)}"><i></i>${esc(ZharoCasos.stateLabel(ov))}</span>
+            <a class="q-more" href="${href}">Ver más</a>
           </article>`;
         }).join("") + `</div>`;
         lista.querySelectorAll(".q-card").forEach(el => el.addEventListener("click", (ev) => {
