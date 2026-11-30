@@ -55,7 +55,16 @@ const ZharoConfirmar = (() => {
   }
 
   // Botón (solo si la confirmación no existe o falló).
+  // Mientras se termina la carga en la PC (modo ensayo), el botón lo ven solo los administradores.
+  function habilitado() {
+    try {
+      const u = ZharoAuth.currentUser();
+      return !!(u && ZharoAuth.isAdmin && ZharoAuth.isAdmin(u.email));
+    } catch { return false; }
+  }
+
   function boton(canalId, conf) {
+    if (!habilitado()) return "";
     if (conf && conf.estado !== "error") return "";
     return `<button type="button" class="cx-confirm" data-confirm="${esc(canalId)}">Confirmar</button>`;
   }
