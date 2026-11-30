@@ -65,7 +65,7 @@ const ZharoConfirmar = (() => {
 
   function boton(canalId, conf) {
     if (!habilitado()) return "";
-    if (conf && conf.estado !== "error") return "";
+    if (conf && conf.estado !== "error" && conf.estado !== "ensayo") return "";
     return `<button type="button" class="cx-confirm" data-confirm="${esc(canalId)}">Confirmar</button>`;
   }
 
@@ -74,7 +74,7 @@ const ZharoConfirmar = (() => {
     const cls = conf.estado === "cargada" ? "st-ok" : conf.estado === "error" ? "st-no" : "st-review";
     const op = conf.op ? ` · Operación #${esc(conf.op)}` : "";
     const msg = conf.mensaje ? `<div class="cx-conf-msg">${esc(conf.mensaje)}</div>` : "";
-    const otra = conf.estado === "error" ? `<div class="cx-conf-msg">Podés volver a confirmar.</div>` : "";
+    const otra = (conf.estado === "error" || conf.estado === "ensayo") ? `<div class="cx-conf-msg">Podés volver a confirmar.</div>` : "";
     return `<div class="cx-conf"><span class="q-st ${cls}"><i></i>${esc(ESTADO[conf.estado] || conf.estado)}</span>
       <div class="cx-conf-sub">${esc(LABEL[conf.canal] || conf.canal || "")}${op}</div>${msg}${otra}</div>`;
   }
