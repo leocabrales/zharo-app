@@ -86,7 +86,7 @@ const ZharoConfirmar = (() => {
     wrap.className = "cf-back";
     wrap.innerHTML = `<div class="cf-sheet" role="dialog" aria-modal="true">
       <h3>Confirmar con ${esc(LABEL[oferta.id] || oferta.id)}</h3>
-      <p class="cf-sub">${esc(neto)}${esc(pl)}. Se carga la operación en el sistema de ZARO con tu usuario, con la propuesta y el resultado de todos los canales.</p>
+      <p class="cf-sub">${esc(neto)}${esc(pl)}. Se carga la operación en el sistema de ZARO con tu usuario; en Observaciones queda el resultado de todos los canales.</p>
       <form class="cf-form" novalidate>
         <label>Celular del cliente</label>
         <input name="celular" inputmode="numeric" maxlength="10" placeholder="Ej: 1122334455 (10 números, sin 0 ni 15)">
