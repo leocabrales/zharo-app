@@ -205,6 +205,14 @@ function validate() {
     $("m_" + k).textContent = bad ? t : "";
     if (bad) ok = false;
   }
+  if (typeof ZharoAgencias !== "undefined" && $("agencia").value.trim()) {
+    const ag = ZharoAgencias.valor();
+    if (ag && !ag.ok) {
+      $("agencia").classList.add("err");
+      $("m_agencia").textContent = "Elegí la agencia de la lista";
+      ok = false;
+    }
+  }
   const d = $("dni").value, bd = !/^\d{7,8}$/.test(d);
   $("dni").classList.toggle("err", bd);
   $("m_dni").textContent = bd ? "El DNI tiene que tener 7 u 8 números" : "";
@@ -220,7 +228,9 @@ function validate() {
 
 function readForm() {
   const n = $("neto").value.replace(/\D/g, "");
+  const ag = (typeof ZharoAgencias !== "undefined") ? ZharoAgencias.valor() : null;
   return {
+    agencia_codigo: ag && ag.ok ? ag.codigo : undefined,
     plazo: $("plazo").value,
     agencia: $("agencia").value.trim(),
     dni: $("dni").value,
@@ -374,6 +384,7 @@ async function bootCargar() {
     const pre = ZharoPrefill.consume();
     if (pre) await applyPrefill(pre);
   }
+  if (typeof ZharoAgencias !== "undefined") ZharoAgencias.init("agencia", "m_agencia");
 
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".combo")) closeAll();
