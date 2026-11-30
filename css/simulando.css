@@ -274,3 +274,7 @@
 .tip-tab th:first-child,.tip-tab td:first-child{text-align:left}
 .tip-tab td{text-align:right;padding:5px 6px;border-top:1px solid rgba(255,255,255,.08);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ch-cod{margin-top:8px}
+.best-card.best-dark .q-st{color:#e2e8f0}
+.best-card.best-dark .best-link{color:#fecdd3}
+.best-card.best-dark .best-neto span{color:#94a3b8}
+.best-card.best-dark .best-tip{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.15);color:#e2e8f0}

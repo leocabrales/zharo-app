@@ -392,7 +392,7 @@ const ZharoOferta = (() => {
 
   function shareBtn(channelId, extraClass) {
     const id = channelId || "all";
-    const lab = id === "all" ? "Compartir PDF por WhatsApp" : "Compartir PDF";
+    const lab = id === "all" ? "Compartir por WhatsApp" : "Compartir";
     return `<button type="button" class="share-btn ${extraClass || ""}" data-share="${esc(id)}">${lab}</button>`;
   }
 
@@ -400,18 +400,18 @@ const ZharoOferta = (() => {
     opts = opts || {};
     const best = bestOption(caso);
     if (!best.offers.length) return "";
+    const dotCls = (o) => (o.state === "pre_aprobado" ? "st-ok" : "st-review");
     const block = (title, o) => {
       if (!o) return "";
       const cap = cuotaCaption(o);
-      const pdf = o.pdf_url
-        ? `<a class="share-pdf" href="${esc(o.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a> ${shareBtn(o.id, "share-btn-mini")}`
-        : "";
+      const pm = porMillonCaption(o);
+      const pdf = o.pdf_url ? `<a class="best-link" href="${esc(o.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a>` : "";
       return `<div class="best-block">
         <div class="best-block-h">${esc(title)}</div>
-        <div class="best-bank">${esc(o.nombre)} <span class="ops-st ${o.state === "pre_aprobado" ? "ok" : "review"}">${esc(o.stateLabel)}</span></div>
-        ${o.neto != null ? `<div class="best-neto">Neto ${esc(fmtNeto(o.neto))}</div>` : ""}
+        <div class="best-bank">${esc(o.nombre)} <span class="q-st ${dotCls(o)}"><i></i>${esc(o.stateLabel)}</span></div>
+        ${o.neto != null ? `<div class="best-neto">${esc(fmtNeto(o.neto))} <span>neto</span></div>` : ""}
         ${cap ? `<div class="best-cuota">${esc(cap)}</div>` : ""}
-        ${porMillonCaption(o) ? `<div class="best-cuota best-pm">${esc(porMillonCaption(o))}</div>` : ""}
+        ${pm ? `<div class="best-cuota best-pm">${esc(pm)}</div>` : ""}
         ${pdf ? `<div class="best-actions">${pdf}</div>` : ""}
       </div>`;
     };
@@ -428,7 +428,7 @@ const ZharoOferta = (() => {
     return `<div class="best-card ${theme || ""}">
       <div class="best-kicker">Mejor opción</div>
       ${body}
-      ${tip ? `<div class="best-tip"><b>Sugerencia:</b> ${esc(tip)}</div>` : ""}
+      ${tip ? `<div class="best-tip">Sugerencia: ${esc(tip)}</div>` : ""}
       <div class="best-share">${shareBtn("all")}${(typeof ZharoPrefill !== "undefined" && !opts.hideOtroMonto) ? ` <a class="share-btn share-btn-mini" href="cargar.html" data-prefill="otro_monto">¿Otro monto?</a>` : ""}</div>
     </div>`;
   }

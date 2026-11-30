@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Consulta</title>
-  <link rel="stylesheet" href="css/app.css?v=tabla3">
+  <link rel="stylesheet" href="css/app.css?v=ficha2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -45,8 +45,8 @@
 
   <script src="js/config.js?v=priv2"></script>
   <script src="js/auth.js?v=home1"></script>
-  <script src="js/casos.js?v=cap1"></script>
-  <script src="js/oferta.js?v=cap1"></script>
+  <script src="js/casos.js?v=ficha2"></script>
+  <script src="js/oferta.js?v=ficha2"></script>
   <script src="js/prefill.js?v=feat2"></script>
   <script src="js/requisitos.js?v=feat3"></script>
   <script src="js/seguimiento.js?v=oferta1"></script>
@@ -65,93 +65,97 @@
         return;
       }
 
-      function pill(r) {
-        const cls = r == null ? "void" : ZharoCasos.pillClass(r);
-        const lab = r == null ? "—" : ZharoCasos.stateLabel(r);
-        return `<span class="ops-st ${cls}">${esc(lab)}</span>`;
-      }
+      const dotCls = (r) => "st-" + (r == null ? "void" : ZharoCasos.pillClass(r));
+      const estado = (r) => `<span class="q-st ${dotCls(r)}"><i></i>${esc(r == null ? "—" : ZharoCasos.stateLabel(r))}</span>`;
+      const nombreLimpio = (c) => {
+        const n = String(c.nombre || c.cliente || "").trim().replace(/\s+/g, " ");
+        if (!n) return "Sin nombre";
+        return n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, p, l) => p + l.toUpperCase());
+      };
 
       function render(c) {
         const ov = ZharoCasos.overallStatus(c);
-        const channels = ZharoCasos.CHANNEL_IDS.map(id => {
+        const hasOf = typeof ZharoOferta !== "undefined";
+        const offers = hasOf ? ZharoOferta.offerList(c) : [];
+        const byId = Object.fromEntries(offers.map(o => [o.id, o]));
+        // Orden: con oferta de mayor a menor neto; después el resto.
+        const orden = [...ZharoCasos.CHANNEL_IDS].sort((x, y) => {
+          const a = byId[x], b = byId[y];
+          if (a && b) return (b.neto ?? -1) - (a.neto ?? -1);
+          if (a) return -1;
+          if (b) return 1;
+          return 0;
+        });
+        const rows = orden.map(id => {
           const ch = c.channels[id] || {};
           const r = ch.resultado;
-          let extra = "";
-          if (id === "nacion" && r === "sin_consultar") {
-            extra = `<div class="ficha-ch-meta">Sin consultar (no se obtuvo el CUIT del cliente)</div>`;
-          } else if (!["ok", "review"].includes(ZharoCasos.pillClass(r))) {
-            extra = "";   // sin oferta / rechazado / error: solo banco y estado
-          } else {
-            const bits = [];
-            if (ch.neto != null) bits.push(`Neto $ ${ZharoCasos.fmtMoney(ch.neto)}`);
-            const plz = ZharoOferta && ZharoOferta.requestedPlazo ? ZharoOferta.requestedPlazo(c) : null;
-            if (plz) bits.push(`${plz} meses`);
-            if (typeof ZharoOferta !== "undefined") {
-              const offers = ZharoOferta.offerList({ ...c, channels: { [id]: ch } });
-              const cap = offers[0] ? ZharoOferta.cuotaCaption(offers[0]) : null;
-              if (cap) bits.push(esc(cap));
-            }
-            if (ch.pdf_url) {
-              bits.push(`<a href="${esc(ch.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a>`);
-              if (typeof ZharoOferta !== "undefined") bits.push(ZharoOferta.shareBtn(id, "share-btn-mini"));
-            }
-            extra = `<div class="ficha-ch-meta">${bits.join(" · ")}</div>`;
+          const o = byId[id];
+          let label = ZharoCasos.CHANNEL_LABEL[id];
+          let st = estado(r);
+          if (id === "nacion" && r === "sin_consultar") st = `<span class="q-st st-void"><i></i>Sin consultar</span>`;
+          if (!o) {
+            return `<div class="cx-row is-off">
+              <div class="cx-c-ch">${esc(label)}</div><div class="cx-c-st">${st}</div>
+              <div class="cx-c-neto">—</div><div class="cx-c-pl">—</div><div class="cx-c-cu">—</div><div class="cx-c-act"></div>
+            </div>`;
           }
-          const plazos = "";   // en pantalla solo el plazo que pidió la agencia; los demás van en el PDF
-          const req = (typeof ZharoRequisitos !== "undefined" && ZharoCasos.pillClass(r) === "ok") ? ZharoRequisitos.html(id) : "";
-          return `<div class="ficha-ch"><div class="ficha-ch-top"><b>${esc(ZharoCasos.CHANNEL_LABEL[id])}</b>${pill(r)}</div>${extra}${plazos}${req}</div>`;
-        }).join("");
-        const live = c.href ? `<a class="ficha-live" href="${esc(c.href)}">Ver cotización en vivo</a>` : "";
-        const best = (typeof ZharoOferta !== "undefined") ? ZharoOferta.cardHtml(c, "", { hideOtroMonto: true }) : "";
-        const seg = ZharoSeguimiento.get(c.id);
-        const segFecha = seg.fecha ? `Último cambio: ${ZharoCasos.fmtWhen(seg.fecha)}` : "Todavía no hubo un cambio de estado.";
-        const segBox = `<div class="seg-box">
-            <h3>Seguimiento comercial</h3>
-            ${ZharoSeguimiento.selectHtml(c.id)}
-            <label>Nota</label>
-            <textarea id="segNota" maxlength="500" placeholder="Nota interna (no se comparte en el PDF ni en WhatsApp)">${esc(seg.nota)}</textarea>
-            <div class="ficha-actions"><button type="button" class="btn primary" id="segSave">Guardar seguimiento</button></div>
-            <div class="seg-fecha" id="segFecha">${esc(segFecha)}</div>
+          const acts = [];
+          if (o.pdf_url) {
+            acts.push(`<a href="${esc(o.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a>`);
+            acts.push(`<button type="button" class="cx-linkbtn" data-share="${esc(id)}">Compartir</button>`);
+          }
+          const req = (typeof ZharoRequisitos !== "undefined") ? ZharoRequisitos.html(id) : "";
+          const doc = req ? req.replace('<details class="req-box"><summary>Qué documentación pide</summary>', '<details class="cx-doc"><summary>Documentación que pide</summary>') : "";
+          const cuotaTxt = o.cuota != null ? ZharoOferta.fmtCuota(o.cuota) : "—";
+          return `<div class="cx-row">
+            <div class="cx-c-ch">${esc(label)}</div>
+            <div class="cx-c-st">${st}</div>
+            <div class="cx-c-neto"><span class="cx-k">Neto</span>${o.neto != null ? esc(ZharoOferta.fmtNeto(o.neto)) : "—"}</div>
+            <div class="cx-c-pl"><span class="cx-k">Plazo</span>${o.cuotaPlazo ? esc(o.cuotaPlazo + " meses") : "—"}</div>
+            <div class="cx-c-cu"><span class="cx-k">1ª cuota s/seguro</span>${esc(cuotaTxt)}</div>
+            <div class="cx-c-act">${acts.join("")}</div>
+            ${doc ? `<div class="cx-c-doc">${doc}</div>` : ""}
           </div>`;
+        }).join("");
+
+        const pedido = hasOf ? ZharoOferta.num(c.neto_pedido) : null;
+        const plz = hasOf ? ZharoOferta.requestedPlazo(c) : null;
+        const best = hasOf ? ZharoOferta.cardHtml(c, "", { hideOtroMonto: true }) : "";
+        const live = c.href ? `<a class="cx-foot-link" href="${esc(c.href)}">Ver cotización en vivo</a>` : "";
         box.innerHTML = `
-          <div class="ficha-head"><div>
-            <h2 class="ficha-cli">${esc(ZharoCasos.clientLabel(c))}</h2>
-            <div class="ficha-ag">${esc(c.agencia || "—")}</div>
-          </div><div class="q-pills">${pill(ov)}${ZharoSeguimiento.pillHtml(c.id)}</div></div>
-          <div class="ficha-dl">
-            <div class="ficha-item"><div class="k">Vehículo</div><div class="v">${esc(c.vehiculo || "—")}</div></div>
-            <div class="ficha-item"><div class="k">Neto pedido</div><div class="v">$ ${ZharoCasos.fmtMoney(c.neto_pedido)}</div></div>
-            <div class="ficha-item"><div class="k">Plazo</div><div class="v">${(() => { const p = ZharoOferta.requestedPlazo(c); return p ? p + " meses" : "—"; })()}</div></div>
-            <div class="ficha-item"><div class="k">Comercial</div><div class="v">${esc(c.comercial || "—")}</div></div>
+          <div class="cx-head">
+            <div>
+              <h2 class="cx-name">${esc(nombreLimpio(c))}</h2>
+              <div class="cx-sub">${esc(c.agencia || "—")} · ${esc(ZharoCasos.fmtWhen(c.fecha_hora))}</div>
+            </div>
+            ${estado(ov)}
+          </div>
+          <div class="cx-facts">
+            <div class="cx-fact cx-veh"><div class="k">Vehículo</div><div class="v">${esc(c.vehiculo || "—")}</div></div>
+            <div class="cx-fact"><div class="k">Neto pedido</div><div class="v">${pedido != null ? "$ " + esc(ZharoCasos.fmtMoney(pedido)) : "Máximo"}</div></div>
+            <div class="cx-fact"><div class="k">Plazo pedido</div><div class="v">${plz ? plz + " meses" : "El de cada banco"}</div></div>
+            <div class="cx-fact"><div class="k">Comercial</div><div class="v">${esc(c.comercial || "—")}</div></div>
           </div>
           ${best}
-          <div class="ficha-actions">
-            <a class="btn primary" href="cargar.html" data-prefill="recotizar">Recotizar</a>
+          <h3 class="cx-h3">Resultado por canal</h3>
+          <div class="cx-table">
+            <div class="cx-row cx-thead" aria-hidden="true">
+              <div>Canal</div><div>Estado</div><div>Neto</div><div>Plazo</div><div>1ª cuota s/seguro</div><div></div>
+            </div>
+            ${rows}
+          </div>
+          ${!plz && offers.length > 1 ? `<p class="cx-note">Cada banco cotizó a su plazo, por eso las cuotas no se comparan entre sí.</p>` : ""}
+          <div class="cx-actions">
+            <a class="btn" href="cargar.html" data-prefill="recotizar">Recotizar</a>
             <a class="btn" href="cargar.html" data-prefill="otro_monto">¿Otro monto?</a>
           </div>
-          <div class="ficha-chs">${channels}</div>
-          ${segBox}
-          <div class="ficha-foot">${ZharoCasos.fmtWhen(c.fecha_hora)}</div>
           ${live}`;
-        if (typeof ZharoOferta !== "undefined") {
-          ZharoOferta.wire(box, () => c);
-          ZharoOferta.wirePlazos(box);
-        }
+        if (hasOf) ZharoOferta.wire(box, () => c);
         box.addEventListener("click", (ev) => {
           const a = ev.target.closest("[data-prefill]");
           if (!a || typeof ZharoPrefill === "undefined") return;
           ZharoPrefill.save(ZharoPrefill.fromCaso(c, a.getAttribute("data-prefill")));
         });
-        const save = document.getElementById("segSave");
-        if (save) save.onclick = () => {
-          const estado = (box.querySelector("[data-seg-estado]") || {}).value || "nueva";
-          const nota = (document.getElementById("segNota") || {}).value || "";
-          const row = ZharoSeguimiento.set(c.id, { estado, nota });
-          document.getElementById("segFecha").textContent = "Último cambio: " + ZharoCasos.fmtWhen(row.fecha);
-          const headPills = box.querySelector(".ficha-head .q-pills");
-          if (headPills) headPills.innerHTML = pill(ov) + ZharoSeguimiento.pillHtml(c.id);
-          if (typeof zharoToast === "function") zharoToast("Seguimiento guardado");
-        };
       }
 
       async function enrichPdfs(c) {
@@ -182,7 +186,6 @@
         return;
       }
       c = await enrichPdfs(c);
-      try { await ZharoSeguimiento.pullGas(); } catch (_) {}
       if (typeof ZharoRequisitos !== "undefined") { try { await ZharoRequisitos.load(); } catch (_) {} }
       render(c);
     });

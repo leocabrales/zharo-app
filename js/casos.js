@@ -281,6 +281,9 @@ const ZharoCasos = (() => {
     return "Cotizando";
   }
 
+  // Nación "sujeto a análisis" se muestra como pre aprobado (decisión de Leo, 30/11; aplica a casos viejos).
+  function nacionPre(id, r) { return id === "nacion" && r === "sujeto_analisis" ? "pre_aprobado" : r; }
+
   function channelResultFromLocal(ch) {
     if (!ch || typeof ch !== "object") return { resultado: null, neto: null, plazos: null, pdf_url: null, options: null, primera_cuota: null };
     const state = ch.state || ch.resultado || "esperando";
@@ -299,6 +302,7 @@ const ZharoCasos = (() => {
     const channels = {};
     for (const id of CHANNEL_IDS) {
       channels[id] = channelResultFromLocal((c.channels || {})[id]);
+      if (channels[id]) channels[id].resultado = nacionPre(id, channels[id].resultado);
     }
     const when = c.createdAt || c.fecha_hora || c.updatedAt || null;
     return {
@@ -328,7 +332,7 @@ const ZharoCasos = (() => {
     for (const id of CHANNEL_IDS) {
       const ch = (c.channels || {})[id] || {};
       channels[id] = {
-        resultado: ch.resultado ? normResultado(ch.resultado) : null,
+        resultado: ch.resultado ? nacionPre(id, normResultado(ch.resultado)) : null,
         neto: ch.neto ?? null,
         plazos: ch.plazos ?? null,
         pdf_url: ch.pdf_url || null,
