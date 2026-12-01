@@ -365,3 +365,18 @@ pre.payload{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:
 .cf-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .cx-c-act a,.cx-c-act button{white-space:nowrap}
 @media(min-width:900px){.cx-row{grid-template-columns:1fr 1.1fr 1fr .7fr 1.1fr 1.9fr}}
+.cx-c-doc{display:flex;flex-direction:column;gap:6px}
+.cx-plazos summary{color:var(--blue);font-weight:500}
+.cx-pl{border-collapse:collapse;margin:8px 0 4px;font-size:14px;font-variant-numeric:tabular-nums;min-width:260px}
+.cx-pl th{font-weight:500;color:var(--muted);text-align:left;padding:6px 16px 6px 0;font-size:12px;border-bottom:1px solid var(--border)}
+.cx-pl td{padding:6px 16px 6px 0;border-bottom:1px solid var(--border)}
+.cx-pl tr.is-pedido td{font-weight:500}
+.cx-pl-note{font-size:12px;color:var(--muted);margin:4px 0 0}
+.cx-recot{display:flex;align-items:flex-end}
+.cx-recot .btn{font-weight:500;padding:8px 18px;border-color:var(--blue);color:var(--blue)}
+@media(min-width:900px){.cx-facts{grid-template-columns:2fr 1fr 1fr 1fr auto}}
+.cx-c-neto,.cx-c-cu,.cx-pl td{white-space:nowrap}
+@media(max-width:899px){
+  .cx-row{grid-template-areas:"ch st" "neto pl" "cu cu" "act act" "doc doc"}
+  .cx-c-act{justify-self:start;margin-top:4px}
+}

@@ -399,6 +399,9 @@ const ZharoCasos = (() => {
         ...row,
         channels,
         nombre: row.nombre || prev.nombre,
+        // Nombre del comercial y vehículo: los del servidor vienen completos (el local usa el mail y repite el modelo).
+        comercial: prev.comercial && prev.comercial !== "—" ? prev.comercial : row.comercial,
+        vehiculo: prev.vehiculo || row.vehiculo,
         plazo_pedido: row.plazo_pedido || prev.plazo_pedido || null,
         dni: row.dni || null,
         href: row.href || prev.href,
