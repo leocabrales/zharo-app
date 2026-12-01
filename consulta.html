@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Consulta</title>
-  <link rel="stylesheet" href="css/app.css?v=pl2">
+  <link rel="stylesheet" href="css/app.css?v=pl4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -52,7 +52,7 @@
   <script src="js/seguimiento.js?v=oferta1"></script>
   <script src="js/ui.js?v=priv2"></script>
   <script src="js/pdf.js?v=pdfsh1"></script>
-  <script src="js/confirmar.js?v=cf5"></script>
+  <script src="js/confirmar.js?v=pl4"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const u = await ZharoAuth.requireAuth();
@@ -74,25 +74,50 @@
         return n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, p, l) => p + l.toUpperCase());
       };
 
-      let conf = null;
-      // Todos los plazos que dio el banco (mismo capital), para no tener que recotizar.
-      function plazosHtml(ch, pedido) {
-        const ops = (ch.options || []).filter(o => o && Array.isArray(o.plazos) && o.plazos.length > 1);
-        if (!ops.length || typeof ZharoOferta === "undefined") return "";
-        const tipos = ops.map(o => String(o.tipo || "").toUpperCase().includes("UVA") ? "UVA" : (ops.length > 1 ? "Tasa fija" : "1ª cuota s/seguro"));
-        const plazos = [...new Set(ops.flatMap(o => o.plazos.map(p => Number(p.plazo))))].filter(Boolean).sort((a, b) => a - b);
-        const fila = (pl) => {
-          const celdas = ops.map(o => {
-            const p = o.plazos.find(x => Number(x.plazo) === pl);
-            return `<td>${p && p.primera_cuota != null ? esc(ZharoOferta.fmtCuota(p.primera_cuota)) : "—"}</td>`;
-          }).join("");
-          const es = pedido && Number(pedido) === pl;
-          return `<tr${es ? ' class="is-pedido"' : ""}><td>${pl} meses${es ? " · pedido" : ""}</td>${celdas}</tr>`;
-        };
-        return `<details class="cx-doc cx-plazos"><summary>Ver todos los plazos</summary>
-          <table class="cx-pl"><tr><th>Plazo</th>${tipos.map(t => `<th>${esc(t)}</th>`).join("")}</tr>${plazos.map(fila).join("")}</table>
-          <p class="cx-pl-note">Mismo neto, cuota sin seguro. Para cambiar el monto, usá Recotizar.</p></details>`;
+      // Filas de plazo por canal: Plazo · Neto · 1ª cuota · Confirmar. En Galicia el neto cambia con el plazo.
+      function filasPlazo(ch, o) {
+        const ops = (ch.options || []).filter(Boolean);
+        const filas = [];
+        for (const op of ops) {
+          const tipo = String(op.tipo || "").toUpperCase().includes("UVA") ? "UVA" : (op.tipo ? "Tasa fija" : "");
+          const lista = Array.isArray(op.plazos) && op.plazos.length ? op.plazos : [{ plazo: op.plazo, primera_cuota: op.primera_cuota }];
+          for (const p of lista) {
+            if (!p || !p.plazo) continue;
+            filas.push({ plazo: Number(p.plazo), tipo, neto: p.neto != null ? p.neto : (op.neto != null ? op.neto : o.neto),
+              cuota: p.primera_cuota, aprox: !!p.aprox });
+          }
+        }
+        if (!filas.length && o.cuotaPlazo) filas.push({ plazo: Number(o.cuotaPlazo), tipo: "", neto: o.neto, cuota: o.cuota, aprox: false });
+        filas.sort((a, b) => a.plazo - b.plazo || a.tipo.localeCompare(b.tipo));
+        return filas;
       }
+
+      function plazosHtml(id, ch, o, pedido) {
+        if (typeof ZharoOferta === "undefined") return "";
+        const filas = filasPlazo(ch, o);
+        if (!filas.length) return "";
+        const variosTipos = new Set(filas.map(f => f.tipo)).size > 1;
+        const fila = (f) => {
+          const es = pedido && f.plazo === Number(pedido);
+          const tipo = variosTipos && f.tipo ? ` <span class="cx-pl-tipo">${esc(f.tipo)}</span>` : "";
+          const btn = typeof ZharoConfirmar !== "undefined" ? ZharoConfirmar.boton(id, conf, f.plazo, f.tipo) : "";
+          return `<tr${es ? ' class="is-pedido"' : ""}><td>${f.plazo} m${tipo}</td>
+            <td>${f.neto != null ? esc(ZharoOferta.fmtNeto(f.neto)) : "—"}</td>
+            <td>${f.cuota != null ? (f.aprox ? "≈ " : "") + esc(ZharoOferta.fmtCuota(f.cuota)) : "—"}</td>
+            <td class="cx-pl-btn">${btn}</td></tr>`;
+        };
+        const cab = `<tr><th>Plazo</th><th>Neto</th><th>1ª cuota</th><th></th></tr>`;
+        const principales = filas.filter(f => pedido && f.plazo === Number(pedido));
+        const resto = filas.filter(f => !(pedido && f.plazo === Number(pedido)));
+        const top = principales.length ? principales : filas.slice(0, 1);
+        const otras = principales.length ? resto : filas.slice(1);
+        const nota = filas.some(f => f.aprox) ? `<p class="cx-pl-note">≈ cuota estimada; la exacta sale en el PDF al recotizar.</p>` : "";
+        return `<table class="cx-pl">${cab}${top.map(fila).join("")}</table>
+          ${otras.length ? `<details class="cx-doc cx-plazos"><summary>Ver todos los plazos (${otras.length})</summary>
+            <table class="cx-pl">${cab}${otras.map(fila).join("")}</table>${nota}</details>` : ""}`;
+      }
+
+      let conf = null;
 
       function render(c) {
         const ov = ZharoCasos.overallStatus(c);
@@ -122,13 +147,12 @@
             </div>`;
           }
           const acts = [];
-          if (typeof ZharoConfirmar !== "undefined") acts.push(ZharoConfirmar.boton(id, conf));
           if (o.pdf_url) {
             acts.push(`<a href="${esc(o.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a>`);
             acts.push(`<button type="button" class="cx-linkbtn" data-share="${esc(id)}">Compartir</button>`);
           }
           const req = (typeof ZharoRequisitos !== "undefined") ? ZharoRequisitos.html(id) : "";
-          const tablaPlazos = plazosHtml(ch, plz);
+          const tablaPlazos = plazosHtml(id, ch, o, plz);
           const doc = req ? req.replace('<details class="req-box"><summary>Qué documentación pide</summary>', '<details class="cx-doc"><summary>Documentación que pide</summary>') : "";
           const cuotaTxt = o.cuota != null ? ZharoOferta.fmtCuota(o.cuota) : "—";
           return `<div class="cx-row">
@@ -180,8 +204,13 @@
           box.addEventListener("click", (ev) => {
             const b = ev.target.closest("[data-confirm]");
             if (!b || typeof ZharoConfirmar === "undefined") return;
-            const o = offers.find(x => x.id === b.getAttribute("data-confirm"));
-            if (o) ZharoConfirmar.abrir(c, o, (st) => { conf = st; render(c); if (typeof zharoToast === "function") zharoToast("Confirmación enviada"); });
+            const id = b.getAttribute("data-confirm");
+            const o = offers.find(x => x.id === id);
+            if (!o) return;
+            const pl = Number(b.getAttribute("data-plazo")) || null, tipo = b.getAttribute("data-tipo") || "";
+            const f = filasPlazo(c.channels[id] || {}, o).find(x => x.plazo === pl && x.tipo === tipo) || {};
+            ZharoConfirmar.abrir(c, o, (st) => { conf = st; render(c); if (typeof zharoToast === "function") zharoToast("Confirmación enviada"); },
+              { plazo: pl, tipo, neto: f.neto, cuota: f.cuota });
           });
         }
         box.addEventListener("click", (ev) => {

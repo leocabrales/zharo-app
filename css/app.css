@@ -380,3 +380,15 @@ pre.payload{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:
   .cx-row{grid-template-areas:"ch st" "neto pl" "cu cu" "act act" "doc doc"}
   .cx-c-act{justify-self:start;margin-top:4px}
 }
+.cx-pl{width:100%;max-width:560px;table-layout:fixed}
+.cx-pl th:nth-child(1),.cx-pl td:nth-child(1){width:30%}
+.cx-pl th:nth-child(2),.cx-pl td:nth-child(2){width:25%}
+.cx-pl th:nth-child(3),.cx-pl td:nth-child(3){width:25%}
+.cx-pl th:nth-child(4),.cx-pl td:nth-child(4){width:20%;text-align:right;padding-right:0}
+@media (max-width:600px){
+  .cx-pl{table-layout:auto;font-size:12.5px}
+  .cx-pl th,.cx-pl td{width:auto!important;padding:6px 6px 6px 0}
+  .cx-pl td:nth-child(4),.cx-pl th:nth-child(4){padding-right:0}
+  .cx-pl .cx-confirm{padding:5px 8px;font-size:12px}
+  .cx-pl-tipo{display:block;font-size:11px;color:var(--muted);font-weight:400}
+}

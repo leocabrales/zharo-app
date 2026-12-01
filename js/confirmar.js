@@ -40,7 +40,7 @@ const ZharoConfirmar = (() => {
     } catch { return null; }
   }
 
-  async function enviar(caseId, canal, datos) {
+  async function enviar(caseId, canal, datos, sel) {
     const t = token(), e = await exec();
     if (!t) return { ok: false, error: "Tu sesión venció. Volvé a entrar." };
     if (!e) return { ok: false, error: "No se pudo conectar. Probá de nuevo." };
@@ -48,31 +48,39 @@ const ZharoConfirmar = (() => {
       const r = await fetch(e, {
         method: "POST", cache: "no-store", mode: "cors", credentials: "omit",
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify({ source: "zharo-web", action: "confirmar", id_token: t, case_id: caseId, canal, datos }),
+        body: JSON.stringify({ source: "zharo-web", action: "confirmar", id_token: t, case_id: caseId, canal, datos,
+          plazo: sel && sel.plazo || null, tipo: sel && sel.tipo || "" }),
       });
       return await r.json();
     } catch { return { ok: false, error: "No se pudo conectar. Probá de nuevo." }; }
   }
 
   // Botón (solo si la confirmación no existe o falló).
-  function boton(canalId, conf) {
+  // Botón Confirmar de una fila de plazo (solo si la consulta no se confirmó, o si falló / fue ensayo).
+  function boton(canalId, conf, plazo, tipo) {
     if (conf && conf.estado !== "error" && conf.estado !== "ensayo") return "";
-    return `<button type="button" class="cx-confirm" data-confirm="${esc(canalId)}">Confirmar</button>`;
+    return `<button type="button" class="cx-confirm" data-confirm="${esc(canalId)}" data-plazo="${esc(plazo || "")}" data-tipo="${esc(tipo || "")}">Confirmar</button>`;
   }
 
   function banner(conf) {
     if (!conf) return "";
     const cls = conf.estado === "cargada" ? "st-ok" : conf.estado === "error" ? "st-no" : "st-review";
-    const op = conf.op ? ` · Operación #${esc(conf.op)}` : "";
+    const op = (conf.plazo ? ` a ${esc(conf.plazo)} meses` : "") + (conf.tipo && /uva/i.test(conf.tipo) ? " (UVA)" : "")
+      + (conf.op ? ` · Operación #${esc(conf.op)}` : "");
     const msg = conf.mensaje ? `<div class="cx-conf-msg">${esc(conf.mensaje)}</div>` : "";
     const otra = (conf.estado === "error" || conf.estado === "ensayo") ? `<div class="cx-conf-msg">Podés volver a confirmar.</div>` : "";
     return `<div class="cx-conf"><span class="q-st ${cls}"><i></i>${esc(ESTADO[conf.estado] || conf.estado)}</span>
       <div class="cx-conf-sub">${esc(LABEL[conf.canal] || conf.canal || "")}${op}</div>${msg}${otra}</div>`;
   }
 
-  function abrir(caso, oferta, onDone) {
-    const neto = oferta && oferta.neto != null && typeof ZharoOferta !== "undefined" ? ZharoOferta.fmtNeto(oferta.neto) : "";
-    const pl = oferta && oferta.cuotaPlazo ? ` a ${oferta.cuotaPlazo} meses` : "";
+  function abrir(caso, oferta, onDone, sel) {
+    sel = sel || {};
+    const hasOf = typeof ZharoOferta !== "undefined";
+    const netoN = sel.neto != null ? sel.neto : oferta && oferta.neto;
+    const neto = netoN != null && hasOf ? ZharoOferta.fmtNeto(netoN) : "";
+    const plN = sel.plazo || (oferta && oferta.cuotaPlazo);
+    const pl = (plN ? ` a ${plN} meses` : "") + (sel.tipo && /uva/i.test(sel.tipo) ? " (UVA)" : "")
+      + (sel.cuota != null && hasOf ? ` · 1ª cuota ${ZharoOferta.fmtCuota(sel.cuota)}` : "");
     const wrap = document.createElement("div");
     wrap.className = "cf-back";
     wrap.innerHTML = `<div class="cf-sheet" role="dialog" aria-modal="true">
@@ -127,7 +135,7 @@ const ZharoConfirmar = (() => {
       if (faltan.length) { err.textContent = "Revisá: " + faltan.join(", ") + "."; return; }
       const btn = f.querySelector("button[type=submit]");
       btn.disabled = true; btn.textContent = "Enviando…"; err.textContent = "";
-      const r = await enviar(caso.id, oferta.id, datos);
+      const r = await enviar(caso.id, oferta.id, datos, sel);
       if (r && r.ok) { cerrar(); onDone && onDone(r.confirm); return; }
       btn.disabled = false; btn.textContent = "Confirmar y cargar";
       err.textContent = r && r.error === "ya_confirmada" ? "Esta consulta ya fue confirmada."
