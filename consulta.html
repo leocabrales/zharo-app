@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Consulta</title>
-  <link rel="stylesheet" href="css/app.css?v=pl5">
+  <link rel="stylesheet" href="css/app.css?v=pl6">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -46,7 +46,7 @@
   <script src="js/config.js?v=priv2"></script>
   <script src="js/auth.js?v=home1"></script>
   <script src="js/casos.js?v=pl1"></script>
-  <script src="js/oferta.js?v=ficha2"></script>
+  <script src="js/oferta.js?v=pl6"></script>
   <script src="js/prefill.js?v=feat2"></script>
   <script src="js/requisitos.js?v=feat3"></script>
   <script src="js/seguimiento.js?v=oferta1"></script>
@@ -79,7 +79,8 @@
         const ops = (ch.options || []).filter(Boolean);
         const filas = [];
         for (const op of ops) {
-          const tipo = String(op.tipo || "").toUpperCase().includes("UVA") ? "UVA" : (op.tipo ? "Tasa fija" : "");
+          const tipo = String(op.tipo || "").toUpperCase().includes("UVA") ? "UVA"
+            : (/l[ií]nea/i.test(op.tipo || "") ? String(op.tipo) : (op.tipo ? "Tasa fija" : ""));
           const lista = Array.isArray(op.plazos) && op.plazos.length ? op.plazos : [{ plazo: op.plazo, primera_cuota: op.primera_cuota }];
           for (const p of lista) {
             if (!p || !p.plazo) continue;

@@ -83,6 +83,7 @@ const ZharoOferta = (() => {
     let best = direct;
     if (Array.isArray(ch && ch.options)) {
       for (const o of ch.options) {
+        if (/plus/i.test(String((o && o.tipo) || ""))) continue; // Línea Plus: va en sus filas, el resumen es la Clásica
         const n = num(o && o.neto);
         if (n != null && (best == null || n > best)) best = n;
       }
@@ -469,7 +470,9 @@ const ZharoOferta = (() => {
       const chips = list.map((r, i) =>
         `<button type="button" class="plazo-chip${i === 0 ? " is-sel" : ""}" data-plazo-pick data-plazo="${r.plazo}" data-cuota="${r.primera_cuota}">${r.plazo} m · ${esc(fmtCuota(r.primera_cuota))}</button>`
       ).join("");
-      const lab = tipo ? `<div class="plazo-tipo">${esc(tipo)}</div>` : "";
+      const opt = (ch.options || []).find((o) => o && (o.tipo || "") === tipo);
+      const netoOpt = opt && /l[ií]nea/i.test(tipo) ? num(opt.neto) : null;
+      const lab = tipo ? `<div class="plazo-tipo">${esc(tipo)}${netoOpt != null ? " · neto " + esc(fmtNeto(netoOpt)) : ""}</div>` : "";
       const first = list[0];
       const line = first
         ? `<div class="ch-opt-line" data-plazo-line><b>${first.plazo} meses</b> · 1ª cuota (sin seguro) <b>${esc(fmtCuota(first.primera_cuota))}</b></div>`
