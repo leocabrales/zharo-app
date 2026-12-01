@@ -237,10 +237,16 @@
         ? `<a class="ch-pdf" href="${escapeHtml(st.pdf_url)}" target="_blank" rel="noopener">Abrir PDF</a>` +
           (typeof ZharoOferta !== "undefined" ? ZharoOferta.shareBtn(ch.id, "share-btn-ch") : "")
         : (cls === "is-ok" ? `<span class="ch-msg">Oferta lista</span>` : "");
+      const conf = SIM_CONF.v;
+      const yaConf = conf && conf.estado !== "error" && conf.estado !== "ensayo";
+      const confBtn = (!yaConf && cls === "is-ok" && typeof ZharoConfirmar !== "undefined")
+        ? `<button type="button" class="cx-confirm" data-sim-confirm="${escapeHtml(ch.id)}">Confirmar</button>` : "";
+      const confBanner = (conf && conf.canal === ch.id && typeof ZharoConfirmar !== "undefined") ? ZharoConfirmar.banner(conf) : "";
       result = `<div class="ch-result">
         ${netoHtml(ch, st)}
         ${(typeof ZharoOferta !== "undefined" && ch.id !== "nacion") ? ZharoOferta.plazosHtml(st, ch.id) : ""}
-        ${pdf ? `<div class="ch-actions">${pdf}</div>` : ""}
+        ${(pdf || confBtn) ? `<div class="ch-actions">${pdf}${confBtn}</div>` : ""}
+        ${confBanner}
         ${(cls === "is-ok" && typeof ZharoRequisitos !== "undefined") ? ZharoRequisitos.html(ch.id) : ""}
         ${copyHtml(ch, st)}
       </div>`;
@@ -271,6 +277,67 @@
     </article>`;
   }
 
+  // Confirmar desde la cotización en vivo: toma el plazo marcado en la tarjeta del canal.
+  const SIM_CONF = { v: null, loaded: false };
+
+  function selDeTarjeta(card, chId, st) {
+    const boxes = [...card.querySelectorAll("[data-plazo-box]")];
+    const box = boxes.find((b) => b.dataset.lastPick === "1") || boxes[0] || null;
+    const chip = box ? (box.querySelector(".plazo-chip.is-sel") || box.querySelector(".plazo-chip")) : null;
+    let tipo = "";
+    if (box) {
+      const lab = box.querySelector(".plazo-tipo, .ch-opt-tipo");
+      tipo = lab ? lab.textContent.split("·")[0].trim() : "";
+    }
+    const opts = Array.isArray(st && st.options) ? st.options : [];
+    const norm = (t) => String(t || "").toLowerCase();
+    const uva = /uva/i.test(tipo);
+    const o = opts.find((x) => x && tipo && norm(x.tipo) === norm(tipo))
+      || opts.find((x) => x && tipo && (/uva/i.test(x.tipo || "") === uva) && !/l[ií]nea/i.test(x.tipo || ""))
+      || opts[0] || {};
+    const plazo = chip ? Number(chip.getAttribute("data-plazo")) : (o.plazo || null);
+    const p = (Array.isArray(o.plazos) ? o.plazos : []).find((x) => x && Number(x.plazo) === Number(plazo)) || {};
+    const cuota = chip ? Number(chip.getAttribute("data-cuota")) : (p.primera_cuota ?? o.primera_cuota ?? null);
+    const neto = p.neto ?? o.neto ?? (st && st.neto) ?? null;
+    if (!tipo && o.tipo) tipo = /uva/i.test(o.tipo) ? "UVA" : String(o.tipo);
+    if (chId === "nacion" && tipo && !/uva/i.test(tipo)) tipo = "Tasa fija";
+    return { plazo, cuota, neto, tipo };
+  }
+
+  function wireConfirm(root, casoFn) {
+    if (!root || root._zharoConfWired) return;
+    root._zharoConfWired = true;
+    root.addEventListener("click", (ev) => {
+      const pick = ev.target.closest("[data-plazo-pick]");
+      if (pick) {
+        const card = pick.closest(".ch");
+        if (card) card.querySelectorAll("[data-plazo-box]").forEach((b) => { b.dataset.lastPick = b.contains(pick) ? "1" : "0"; });
+        return;
+      }
+      const b = ev.target.closest("[data-sim-confirm]");
+      if (!b || typeof ZharoConfirmar === "undefined") return;
+      ev.preventDefault();
+      const caso = casoFn();
+      const chId = b.getAttribute("data-sim-confirm");
+      const st = caso && caso.channels ? caso.channels[chId] : null;
+      const card = b.closest(".ch");
+      const sel = selDeTarjeta(card, chId, st);
+      ZharoConfirmar.abrir(caso, { id: chId, neto: sel.neto }, (conf) => {
+        SIM_CONF.v = conf || { estado: "pendiente", canal: chId, plazo: sel.plazo, tipo: sel.tipo };
+        paintChannels(caso);
+      }, sel);
+    });
+  }
+
+  async function cargarConf(caso) {
+    if (SIM_CONF.loaded || !caso || !caso.id || typeof ZharoConfirmar === "undefined") return;
+    SIM_CONF.loaded = true;
+    try {
+      const c = await ZharoConfirmar.estado(caso.id);
+      if (c) { SIM_CONF.v = c; paintChannels(caso); }
+    } catch {}
+  }
+
   function paintChannels(caso, opts = {}) {
     const box = $("channels");
     const prev = {};
@@ -290,6 +357,8 @@
     updateProgress(caso);
     renderBest(caso);
     if (typeof ZharoOferta !== "undefined") ZharoOferta.wirePlazos(document.body);
+    wireConfirm(document.body, () => (typeof ZharoCasos !== "undefined" && caso && caso.id && ZharoCasos.get(caso.id)) || caso);
+    cargarConf(caso);
     wirePrefill(document.body, () => (typeof ZharoCasos !== "undefined" && caso && caso.id && ZharoCasos.get(caso.id)) || caso);
   }
 
