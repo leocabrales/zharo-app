@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Consulta</title>
-  <link rel="stylesheet" href="css/app.css?v=pl4">
+  <link rel="stylesheet" href="css/app.css?v=pl5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -152,7 +152,8 @@
             acts.push(`<button type="button" class="cx-linkbtn" data-share="${esc(id)}">Compartir</button>`);
           }
           const req = (typeof ZharoRequisitos !== "undefined") ? ZharoRequisitos.html(id) : "";
-          const tablaPlazos = plazosHtml(id, ch, o, plz);
+          const notaCanal = id === "creditcar" && ch.message ? `<p class="cx-revision">${esc(ch.message)}</p>` : "";
+          const tablaPlazos = notaCanal + plazosHtml(id, ch, o, plz);
           const doc = req ? req.replace('<details class="req-box"><summary>Qué documentación pide</summary>', '<details class="cx-doc"><summary>Documentación que pide</summary>') : "";
           const cuotaTxt = o.cuota != null ? ZharoOferta.fmtCuota(o.cuota) : "—";
           return `<div class="cx-row">
@@ -233,6 +234,7 @@
             if (!c.channels[id]) continue;
             if (remote.pdf_url && !c.channels[id].pdf_url) c.channels[id].pdf_url = remote.pdf_url;
             if (Array.isArray(remote.options) && remote.options.length) c.channels[id].options = remote.options;
+            if (remote.message) c.channels[id].message = remote.message;
             if (remote.primera_cuota != null && c.channels[id].primera_cuota == null) c.channels[id].primera_cuota = remote.primera_cuota;
             if (remote.cuota_promedio != null && c.channels[id].cuota_promedio == null) c.channels[id].cuota_promedio = remote.cuota_promedio;
           }
