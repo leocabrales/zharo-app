@@ -460,3 +460,10 @@ pre.payload{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:
   .cx-pl-box{overflow:hidden}
   .cx-stat-v small{display:block}
 }
+.cx-confirm .cf-ico{display:none}
+@media (max-width:600px){
+  .cx-pl .cx-confirm{width:30px;height:30px;padding:0;border-radius:50%;border:1.5px solid #16a34a;color:#16a34a;background:#fff;display:inline-flex;align-items:center;justify-content:center}
+  .cx-pl .cx-confirm:hover,.cx-pl .cx-confirm:active{background:#16a34a;color:#fff}
+  .cx-pl .cx-confirm .cf-txt{display:none}
+  .cx-pl .cx-confirm .cf-ico{display:inline;font-size:16px;font-weight:700;line-height:1}
+}

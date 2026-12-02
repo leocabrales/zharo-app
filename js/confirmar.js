@@ -59,7 +59,7 @@ const ZharoConfirmar = (() => {
   // Botón Confirmar de una fila de plazo (solo si la consulta no se confirmó, o si falló / fue ensayo).
   function boton(canalId, conf, plazo, tipo) {
     if (conf && conf.estado !== "error" && conf.estado !== "ensayo") return "";
-    return `<button type="button" class="cx-confirm" data-confirm="${esc(canalId)}" data-plazo="${esc(plazo || "")}" data-tipo="${esc(tipo || "")}">Confirmar</button>`;
+    return `<button type="button" class="cx-confirm" data-confirm="${esc(canalId)}" data-plazo="${esc(plazo || "")}" data-tipo="${esc(tipo || "")}" title="Confirmar${plazo ? " " + esc(plazo) + " meses" : ""}" aria-label="Confirmar${plazo ? " " + esc(plazo) + " meses" : ""}"><span class="cf-txt">Confirmar</span><span class="cf-ico" aria-hidden="true">✓</span></button>`;
   }
 
   function banner(conf) {
