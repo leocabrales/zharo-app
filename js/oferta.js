@@ -491,6 +491,27 @@ const ZharoOferta = (() => {
       + ` · 1ª cuota (sin seguro) <b>${esc(fmtCuota(cuota))}</b>`;
   }
 
+  // El "NETO AGENCIA" grande de la tarjeta acompaña al plazo elegido (Galicia: a menos plazo, menos capital).
+  function actualizarNetoGrande(box, neto) {
+    const card = box.closest(".ch, .cx-row, [data-ch-card]") || box.parentElement;
+    if (!card) return;
+    const lab = box.querySelector(".plazo-tipo");
+    const tipo = lab ? lab.textContent.split("·")[0].trim().toLowerCase() : "";
+    let target = null;
+    const opts = [...card.querySelectorAll(".ch-opt")];
+    if (opts.length && tipo) {
+      const o = opts.find((x) => {
+        const t = (x.querySelector(".ch-opt-tipo") || {}).textContent || "";
+        return t.trim().toLowerCase().startsWith(tipo) || tipo.startsWith(t.trim().toLowerCase());
+      });
+      target = o ? o.querySelector(".ch-neto") : null;
+    }
+    if (!target && !opts.length) target = card.querySelector(".ch-neto");
+    if (!target) return;
+    const small = target.querySelector("small");
+    target.innerHTML = (small ? small.outerHTML : "") + esc(fmtNeto(neto));
+  }
+
   function wirePlazos(root) {
     if (!root || root._zharoPlazoWired) return;
     root._zharoPlazoWired = true;
@@ -504,7 +525,9 @@ const ZharoOferta = (() => {
       const line = wrap.querySelector("[data-plazo-line]");
       const plazo = b.getAttribute("data-plazo");
       const cuota = num(b.getAttribute("data-cuota"));
-      if (line) line.innerHTML = lineaPlazo(plazo, cuota, num(b.getAttribute("data-neto")));
+      const netoSel = num(b.getAttribute("data-neto"));
+      if (line) line.innerHTML = lineaPlazo(plazo, cuota, netoSel);
+      if (netoSel != null) actualizarNetoGrande(wrap, netoSel);
     });
   }
 
