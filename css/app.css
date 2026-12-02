@@ -473,3 +473,6 @@ pre.payload{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:
 .ch-logo{display:inline-flex;align-items:center;background:#fff;border-radius:8px;padding:5px 9px}
 .ch-logo img{height:22px;width:auto;max-width:130px;object-fit:contain;display:block}
 @media (max-width:600px){.cx-logo{height:22px}}
+.best-bank{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.best-logo{display:inline-flex;align-items:center;background:#fff;border-radius:8px;padding:4px 8px;border:1px solid rgba(0,0,0,.06)}
+.best-logo img{height:24px;width:auto;max-width:140px;object-fit:contain;display:block}

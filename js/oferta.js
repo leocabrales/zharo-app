@@ -449,7 +449,7 @@ const ZharoOferta = (() => {
       const pdf = o.pdf_url ? `<a class="best-link" href="${esc(o.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a>` : "";
       return `<div class="best-block">
         <div class="best-block-h">${esc(title)}</div>
-        <div class="best-bank">${esc(o.nombre)} <span class="q-st ${dotCls(o)}"><i></i>${esc(o.stateLabel)}</span></div>
+        <div class="best-bank"><span class="best-logo"><img src="img/canales/${esc(o.id)}.png?v=1" alt="${esc(o.nombre)}" onerror="this.parentNode.replaceWith(document.createTextNode(this.alt))"></span> <span class="q-st ${dotCls(o)}"><i></i>${esc(o.stateLabel)}</span></div>
         ${o.neto != null ? `<div class="best-neto">${esc(fmtNeto(o.neto))} <span>neto</span></div>` : ""}
         ${cap ? `<div class="best-cuota">${esc(cap)}</div>` : ""}
         ${pm ? `<div class="best-cuota best-pm">${esc(pm)}</div>` : ""}
