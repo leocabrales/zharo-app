@@ -278,3 +278,19 @@
 .best-card.best-dark .best-link{color:#fecdd3}
 .best-card.best-dark .best-neto span{color:#94a3b8}
 .best-card.best-dark .best-tip{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.15);color:#e2e8f0}
+
+/* Tablas de plazos en la cotización en vivo: mismo formato que Mis consultas, en oscuro */
+.ch .cx-pl-boxes{margin:10px 0 4px;gap:12px}
+.ch .cx-pl-box{background:rgba(15,23,42,.55);border:1px solid rgba(148,163,184,.18);border-radius:12px;overflow:hidden}
+.ch .cx-pl-box-h{background:rgba(228,35,59,.10);border-bottom:1px solid rgba(228,35,59,.28);color:#fda4af;padding:9px 14px;font-size:12px;letter-spacing:.06em}
+.ch .cx-pl th{background:rgba(30,41,59,.55);color:#94a3b8;border-bottom:1px solid rgba(148,163,184,.16)}
+.ch .cx-pl td{color:#e2e8f0;border-bottom:1px solid rgba(148,163,184,.10);background:transparent}
+.ch .cx-pl tr:hover td{background:rgba(255,255,255,.03)}
+.ch .cx-pl tr.is-pedido td{background:rgba(228,35,59,.12);color:#fff}
+.ch .cx-pl-chip{background:#e4233b;color:#fff}
+.ch .cx-pl-note{color:#94a3b8;padding:6px 14px 10px;margin:0}
+.ch .cx-pl .cx-confirm{background:transparent;color:#4ade80;border:1px solid rgba(74,222,128,.6)}
+.ch .cx-pl .cx-confirm:hover,.ch .cx-pl .cx-confirm:active{background:#16a34a;color:#fff;border-color:#16a34a}
+@media (max-width:600px){
+  .ch .cx-pl .cx-confirm{background:transparent;border:1.5px solid #22c55e;color:#4ade80}
+}
