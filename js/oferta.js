@@ -438,22 +438,22 @@ const ZharoOferta = (() => {
   function plazosOf(ch) {
     const out = [];
     const seen = new Set();
-    const add = (plazo, cuota, tipo) => {
+    const add = (plazo, cuota, tipo, neto) => {
       const p = num(plazo);
       const c = num(cuota);
       if (p == null || c == null) return;
       const key = String(p) + ":" + String(tipo || "");
       if (seen.has(key)) return;
       seen.add(key);
-      out.push({ plazo: p, primera_cuota: c, tipo: tipo || null });
+      out.push({ plazo: p, primera_cuota: c, tipo: tipo || null, neto: num(neto) });
     };
     if (Array.isArray(ch && ch.options)) {
       for (const o of ch.options) {
         if (!o) continue;
         if (Array.isArray(o.plazos) && o.plazos.length) {
-          for (const x of o.plazos) add(x && x.plazo, x && x.primera_cuota, o.tipo);
+          for (const x of o.plazos) add(x && x.plazo, x && x.primera_cuota, o.tipo, (x && x.neto) ?? o.neto);
         } else {
-          add(o.plazo, o.primera_cuota, o.tipo);
+          add(o.plazo, o.primera_cuota, o.tipo, o.neto);
         }
       }
     }
@@ -467,19 +467,28 @@ const ZharoOferta = (() => {
     const blocks = (tipos.length > 1 ? tipos : [tipos[0] || ""]).map((tipo) => {
       const list = tipo ? rows.filter((r) => (r.tipo || "") === tipo) : rows;
       if (list.length < 2 && tipos.length > 1) return "";
-      const chips = list.map((r, i) =>
-        `<button type="button" class="plazo-chip${i === 0 ? " is-sel" : ""}" data-plazo-pick data-plazo="${r.plazo}" data-cuota="${r.primera_cuota}">${r.plazo} m · ${esc(fmtCuota(r.primera_cuota))}</button>`
-      ).join("");
       const opt = (ch.options || []).find((o) => o && (o.tipo || "") === tipo);
+      // Galicia: a menos plazo, menos capital → cada plazo lleva su neto y se muestra al elegirlo.
+      const netoVaria = new Set(list.map((r) => r.neto).filter((n) => n != null)).size > 1;
+      let selIdx = list.findIndex((r) => opt && r.plazo === num(opt.plazo));
+      if (selIdx < 0) selIdx = 0;
+      const chips = list.map((r, i) =>
+        `<button type="button" class="plazo-chip${i === selIdx ? " is-sel" : ""}" data-plazo-pick data-plazo="${r.plazo}" data-cuota="${r.primera_cuota}"${netoVaria && r.neto != null ? ` data-neto="${r.neto}"` : ""}>${r.plazo} m · ${esc(fmtCuota(r.primera_cuota))}</button>`
+      ).join("");
       const netoOpt = opt && /l[ií]nea/i.test(tipo) ? num(opt.neto) : null;
       const lab = tipo ? `<div class="plazo-tipo">${esc(tipo)}${netoOpt != null ? " · neto " + esc(fmtNeto(netoOpt)) : ""}</div>` : "";
-      const first = list[0];
+      const first = list[selIdx];
       const line = first
-        ? `<div class="ch-opt-line" data-plazo-line><b>${first.plazo} meses</b> · 1ª cuota (sin seguro) <b>${esc(fmtCuota(first.primera_cuota))}</b></div>`
+        ? `<div class="ch-opt-line" data-plazo-line>${lineaPlazo(first.plazo, first.primera_cuota, netoVaria ? first.neto : null)}</div>`
         : "";
       return `<div class="plazo-box" data-plazo-box>${lab}<div class="ch-opt-plazos plazo-chips">${chips}</div>${line}</div>`;
     }).join("");
     return blocks ? `<div class="plazo-switch" data-ch="${esc(chId || "")}">${blocks}</div>` : "";
+  }
+
+  function lineaPlazo(plazo, cuota, neto) {
+    return `<b>${esc(plazo)} meses</b>` + (neto != null ? ` · neto <b>${esc(fmtNeto(neto))}</b>` : "")
+      + ` · 1ª cuota (sin seguro) <b>${esc(fmtCuota(cuota))}</b>`;
   }
 
   function wirePlazos(root) {
@@ -495,7 +504,7 @@ const ZharoOferta = (() => {
       const line = wrap.querySelector("[data-plazo-line]");
       const plazo = b.getAttribute("data-plazo");
       const cuota = num(b.getAttribute("data-cuota"));
-      if (line) line.innerHTML = `<b>${esc(plazo)} meses</b> · 1ª cuota (sin seguro) <b>${esc(fmtCuota(cuota))}</b>`;
+      if (line) line.innerHTML = lineaPlazo(plazo, cuota, num(b.getAttribute("data-neto")));
     });
   }
 
