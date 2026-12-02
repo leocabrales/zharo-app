@@ -67,7 +67,8 @@ const ZharoConfirmar = (() => {
     const cls = conf.estado === "cargada" ? "st-ok" : conf.estado === "error" ? "st-no" : "st-review";
     const op = (conf.plazo ? ` a ${esc(conf.plazo)} meses` : "") + (conf.tipo && /uva/i.test(conf.tipo) ? " (UVA)" : "")
       + (conf.op ? ` · Operación #${esc(conf.op)}` : "");
-    const msg = conf.mensaje ? `<div class="cx-conf-msg">${esc(conf.mensaje)}</div>` : "";
+    const msg = (conf.mensaje ? `<div class="cx-conf-msg">${esc(conf.mensaje)}</div>` : "")
+      + (conf.mas_capital ? `<div class="cx-conf-msg">Pedido de más capital: neto ${esc(typeof ZharoOferta !== "undefined" ? ZharoOferta.fmtNeto(conf.mas_capital) : conf.mas_capital)} (revisión manual)</div>` : "");
     const otra = (conf.estado === "error" || conf.estado === "ensayo") ? `<div class="cx-conf-msg">Podés volver a confirmar.</div>` : "";
     return `<div class="cx-conf"><span class="q-st ${cls}"><i></i>${esc(ESTADO[conf.estado] || conf.estado)}</span>
       <div class="cx-conf-sub">${esc(LABEL[conf.canal] || conf.canal || "")}${op}</div>${msg}${otra}</div>`;
@@ -99,6 +100,13 @@ const ZharoConfirmar = (() => {
         <input name="cp" inputmode="numeric" maxlength="4">
         <label>Estado civil</label>
         <select name="estado_civil"><option value="">Elegí</option><option value="soltero">Soltero/a</option><option value="casado">Casado/a</option><option value="divorciado">Divorciado/a</option><option value="viudo">Viudo/a</option></select>
+        <label class="cf-check"><input type="checkbox" name="mas"> Necesita más capital (se pide revisión manual al canal)</label>
+        <div class="cf-mas" hidden>
+          <label>Neto que necesita</label>
+          <input name="mas_capital" inputmode="numeric" placeholder="$">
+        </div>
+        <label>Comentario para el ejecutivo (opcional)</label>
+        <textarea name="comentario" maxlength="300" rows="2" placeholder="Ej: la agencia lo vende a $ 5.000.000"></textarea>
         <div class="cf-err" aria-live="polite"></div>
         <div class="cf-actions">
           <button type="button" class="btn" data-cf-cancel>Cancelar</button>
@@ -113,6 +121,12 @@ const ZharoConfirmar = (() => {
       const n = ing.value.replace(/\D/g, "");
       ing.value = n ? "$ " + Number(n).toLocaleString("es-AR") : "";
     });
+    const masBox = wrap.querySelector(".cf-mas");
+    f.mas.addEventListener("change", () => { masBox.hidden = !f.mas.checked; if (f.mas.checked) f.mas_capital.focus(); });
+    f.mas_capital.addEventListener("input", () => {
+      const n = f.mas_capital.value.replace(/\D/g, "");
+      f.mas_capital.value = n ? "$ " + Number(n).toLocaleString("es-AR") : "";
+    });
     const cerrar = () => wrap.remove();
     wrap.addEventListener("click", (e) => { if (e.target === wrap || e.target.closest("[data-cf-cancel]")) cerrar(); });
     f.addEventListener("submit", async (e) => {
@@ -124,6 +138,8 @@ const ZharoConfirmar = (() => {
         ingresos_netos: f.ingresos_netos.value.replace(/\D/g, ""),
         cp: f.cp.value.replace(/\D/g, ""),
         estado_civil: f.estado_civil.value,
+        mas_capital: f.mas.checked ? f.mas_capital.value.replace(/\D/g, "") : "",
+        comentario: f.comentario.value.trim().slice(0, 300),
       };
       const faltan = [];
       if (!/^\d{10}$/.test(datos.celular)) faltan.push("celular (10 números)");
@@ -132,6 +148,7 @@ const ZharoConfirmar = (() => {
       if (!datos.ingresos_netos) faltan.push("ingresos netos");
       if (!/^\d{4}$/.test(datos.cp)) faltan.push("código postal (4 números)");
       if (!datos.estado_civil) faltan.push("estado civil");
+      if (f.mas.checked && !(Number(datos.mas_capital) > (Number(netoN) || 0))) faltan.push("neto que necesita (mayor al aprobado)");
       if (faltan.length) { err.textContent = "Revisá: " + faltan.join(", ") + "."; return; }
       const btn = f.querySelector("button[type=submit]");
       btn.disabled = true; btn.textContent = "Enviando…"; err.textContent = "";

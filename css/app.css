@@ -476,3 +476,6 @@ pre.payload{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:
 .best-bank{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .best-logo{display:inline-flex;align-items:center;background:#fff;border-radius:8px;padding:4px 8px;border:1px solid rgba(0,0,0,.06)}
 .best-logo img{height:24px;width:auto;max-width:140px;object-fit:contain;display:block}
+.cf-form textarea{width:100%;box-sizing:border-box;min-height:56px;font:inherit;font-size:14px;padding:8px 10px;border-radius:8px;border:1px solid #d0d5dd}
+.cf-form .cf-check{display:flex;align-items:center;gap:8px;color:inherit;font-weight:600;margin-top:14px;cursor:pointer}
+.cf-form .cf-check input{width:auto;margin:0}
