@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Consulta</title>
-  <link rel="stylesheet" href="css/app.css?v=pl7">
+  <link rel="stylesheet" href="css/app.css?v=pl8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -102,7 +102,7 @@
           const es = pedido && f.plazo === Number(pedido);
           const tipo = variosTipos && f.tipo ? ` <span class="cx-pl-tipo">${esc(f.tipo)}</span>` : "";
           const btn = typeof ZharoConfirmar !== "undefined" ? ZharoConfirmar.boton(id, conf, f.plazo, f.tipo) : "";
-          return `<tr${es ? ' class="is-pedido"' : ""}><td>${f.plazo} m${tipo}</td>
+          return `<tr${es ? ' class="is-pedido"' : ""}><td>${f.plazo} m${tipo}${es ? ' <span class="cx-pl-chip">Pedido</span>' : ""}</td>
             <td>${f.neto != null ? esc(ZharoOferta.fmtNeto(f.neto)) : "—"}</td>
             <td>${f.cuota != null ? (f.aprox ? "≈ " : "") + esc(ZharoOferta.fmtCuota(f.cuota)) : "—"}</td>
             <td class="cx-pl-btn">${btn}</td></tr>`;
@@ -115,7 +115,7 @@
           const filaSola = (f) => {
             const es = pedido && f.plazo === Number(pedido);
             const btn = typeof ZharoConfirmar !== "undefined" ? ZharoConfirmar.boton(id, conf, f.plazo, f.tipo) : "";
-            return `<tr${es ? ' class="is-pedido"' : ""}><td>${f.plazo} m</td>
+            return `<tr${es ? ' class="is-pedido"' : ""}><td>${f.plazo} m${es ? ' <span class="cx-pl-chip">Pedido</span>' : ""}</td>
               <td>${f.neto != null ? esc(ZharoOferta.fmtNeto(f.neto)) : "—"}</td>
               <td>${f.cuota != null ? (f.aprox ? "≈ " : "") + esc(ZharoOferta.fmtCuota(f.cuota)) : "—"}</td>
               <td class="cx-pl-btn">${btn}</td></tr>`;
@@ -161,10 +161,10 @@
           let st = estado(r);
           if (id === "nacion" && r === "sin_consultar") st = `<span class="q-st st-void"><i></i>Sin consultar</span>`;
           if (!o) {
-            return `<div class="cx-row is-off">
-              <div class="cx-c-ch">${esc(label)}</div><div class="cx-c-st">${st}</div>
-              <div class="cx-c-neto">—</div><div class="cx-c-pl">—</div><div class="cx-c-cu">—</div><div class="cx-c-act"></div>
-            </div>`;
+            return `<section class="cx-ch is-off">
+              <div class="cx-ch-head"><div class="cx-ch-id"><span class="cx-ch-name">${esc(label)}</span>${st}</div>
+              <div class="cx-ch-none">Sin oferta</div></div>
+            </section>`;
           }
           const acts = [];
           if (o.pdf_url) {
@@ -176,15 +176,19 @@
           const tablaPlazos = notaCanal + plazosHtml(id, ch, o, plz);
           const doc = req ? req.replace('<details class="req-box"><summary>Qué documentación pide</summary>', '<details class="cx-doc"><summary>Documentación que pide</summary>') : "";
           const cuotaTxt = o.cuota != null ? ZharoOferta.fmtCuota(o.cuota) : "—";
-          return `<div class="cx-row">
-            <div class="cx-c-ch">${esc(label)}</div>
-            <div class="cx-c-st">${st}</div>
-            <div class="cx-c-neto"><span class="cx-k">Neto</span>${o.neto != null ? esc(ZharoOferta.fmtNeto(o.neto)) : "—"}</div>
-            <div class="cx-c-pl"><span class="cx-k">Plazo</span>${o.cuotaPlazo ? esc(o.cuotaPlazo + " meses") : "—"}</div>
-            <div class="cx-c-cu"><span class="cx-k">1ª cuota s/seguro</span>${esc(cuotaTxt)}</div>
-            <div class="cx-c-act">${acts.join("")}</div>
-            ${(doc || tablaPlazos) ? `<div class="cx-c-doc">${tablaPlazos}${doc}</div>` : ""}
-          </div>`;
+          const stat = (k, v, cls) => `<div class="cx-stat ${cls || ""}"><div class="cx-stat-k">${k}</div><div class="cx-stat-v">${v}</div></div>`;
+          return `<section class="cx-ch">
+            <div class="cx-ch-head">
+              <div class="cx-ch-id"><span class="cx-ch-name">${esc(label)}</span>${st}</div>
+              <div class="cx-stats">
+                ${stat("Neto", o.neto != null ? esc(ZharoOferta.fmtNeto(o.neto)) : "—", "is-main")}
+                ${stat("Plazo", o.cuotaPlazo ? esc(o.cuotaPlazo + " meses") : "—")}
+                ${stat("1ª cuota s/seguro", esc(cuotaTxt) + (o.cuotaTipo ? ` <small>${esc(o.cuotaTipo)}</small>` : ""))}
+              </div>
+              <div class="cx-ch-act">${acts.join("")}</div>
+            </div>
+            ${(doc || tablaPlazos) ? `<div class="cx-ch-body">${tablaPlazos}${doc}</div>` : ""}
+          </section>`;
         }).join("");
 
         const pedido = hasOf ? ZharoOferta.num(c.neto_pedido) : null;
@@ -208,12 +212,7 @@
           ${typeof ZharoConfirmar !== "undefined" ? ZharoConfirmar.banner(conf) : ""}
           ${best}
           <h3 class="cx-h3">Resultado por canal</h3>
-          <div class="cx-table">
-            <div class="cx-row cx-thead" aria-hidden="true">
-              <div>Canal</div><div>Estado</div><div>Neto</div><div>Plazo</div><div>1ª cuota s/seguro</div><div></div>
-            </div>
-            ${rows}
-          </div>
+          <div class="cx-chs">${rows}</div>
           ${!plz && offers.length > 1 ? `<p class="cx-note">Cada banco cotizó a su plazo, por eso las cuotas no se comparan entre sí.</p>` : ""}
           <div class="cx-actions">
             <a class="btn" href="cargar.html" data-prefill="otro_monto">¿Otro monto?</a>
