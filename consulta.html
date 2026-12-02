@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Consulta</title>
-  <link rel="stylesheet" href="css/app.css?v=pl10">
+  <link rel="stylesheet" href="css/app.css?v=pl11">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -140,6 +140,11 @@
 
       let conf = null;
 
+      // Logo del canal (si la imagen no carga, queda el nombre).
+      function logoCanal(id, label) {
+        return `<img class="cx-logo" src="img/canales/${esc(id)}.png?v=1" alt="${esc(label)}" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+      }
+
       function render(c) {
         const ov = ZharoCasos.overallStatus(c);
         const hasOf = typeof ZharoOferta !== "undefined";
@@ -163,7 +168,7 @@
           if (id === "nacion" && r === "sin_consultar") st = `<span class="q-st st-void"><i></i>Sin consultar</span>`;
           if (!o) {
             return `<section class="cx-ch is-off">
-              <div class="cx-ch-head"><div class="cx-ch-id"><span class="cx-ch-name">${esc(label)}</span>${st}</div>
+              <div class="cx-ch-head"><div class="cx-ch-id"><span class="cx-ch-name">${logoCanal(id, label)}</span>${st}</div>
               <div class="cx-ch-none">Sin oferta</div></div>
             </section>`;
           }
@@ -180,7 +185,7 @@
           const stat = (k, v, cls) => `<div class="cx-stat ${cls || ""}"><div class="cx-stat-k">${k}</div><div class="cx-stat-v">${v}</div></div>`;
           return `<section class="cx-ch">
             <div class="cx-ch-head">
-              <div class="cx-ch-id"><span class="cx-ch-name">${esc(label)}</span>${st}</div>
+              <div class="cx-ch-id"><span class="cx-ch-name">${logoCanal(id, label)}</span>${st}</div>
               <div class="cx-stats">
                 ${stat("Neto", o.neto != null ? esc(ZharoOferta.fmtNeto(o.neto)) : "—", "is-main")}
                 ${stat("Plazo", o.cuotaPlazo ? esc(o.cuotaPlazo + " meses") : "—")}

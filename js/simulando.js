@@ -266,7 +266,7 @@
 
     return `<article class="ch glass ${cls}" data-ch="${ch.id}" id="ch_${ch.id}">
       <div class="ch-head">
-        <div class="ch-name"><span class="ch-ico">${ch.short}</span>${ch.name}</div>
+        <div class="ch-name"><span class="ch-logo"><img src="img/canales/${ch.id}.png?v=1" alt="${ch.name}" onerror="this.parentNode.replaceWith(document.createTextNode(this.alt))"></span></div>
         <span class="ch-status">${statusLabel}</span>
       </div>
       <div class="ch-body">
