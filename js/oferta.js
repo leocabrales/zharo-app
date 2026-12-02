@@ -91,7 +91,17 @@ const ZharoOferta = (() => {
     return best;
   }
 
+  const esUva = (o) => /uva/i.test(String((o && o.tipo) || ""));
+
+  // Tasa fija primero: la UVA arranca más barata pero se ajusta todos los meses, no se mezcla con la fija.
   function cuotaFrom(ch, plazo) {
+    const opts = Array.isArray(ch && ch.options) ? ch.options : null;
+    if (opts) {
+      const fija = cuotaFromOptions(opts.filter((o) => !esUva(o)), plazo);
+      if (fija) return Object.assign(fija, { tipo: opts.some(esUva) ? "Tasa fija" : null });
+      const uva = cuotaFromOptions(opts.filter(esUva), plazo);
+      if (uva) return Object.assign(uva, { tipo: "UVA" });
+    }
     const fromOpts = cuotaFromOptions(ch && ch.options, plazo);
     if (fromOpts) return fromOpts;
     const primera = num(ch && (ch.primera_cuota ?? ch.cuota));
@@ -143,6 +153,8 @@ const ZharoOferta = (() => {
         cuota: cuota ? cuota.valor : null,
         cuotaKind: cuota ? cuota.kind : null,
         cuotaPlazo: cuota ? cuota.plazo : null,
+        cuotaTipo: cuota ? (cuota.tipo || null) : null,
+        cuotaUva: (cuota && cuota.tipo === "Tasa fija") ? cuotaFromOptions((ch.options || []).filter(esUva), cuota.plazo) : null,
         costo: costoAlPlazo(ch, plazo),
         pdf_url: ch.pdf_url || null,
       });
@@ -175,6 +187,7 @@ const ZharoOferta = (() => {
     const barata = withCosto.length ? [...withCosto].sort(cmpCosto)[0] : null;
     const menorCuota = barata ? Object.assign({}, barata, {
       cuota: barata.costo.cuota, cuotaPlazo: barata.costo.plazo, cuotaKind: "primera",
+      cuotaTipo: barata.cuotaTipo,
       porMillon: barata.costo.ratio }) : null;
     const same = !!(mayorNeto && menorCuota && mayorNeto.id === menorCuota.id);
     return { offers, mayorNeto, menorCuota, same };
@@ -242,7 +255,14 @@ const ZharoOferta = (() => {
     if (!o || o.cuota == null) return null;
     const kind = o.cuotaKind === "promedio" ? "Cuota promedio (sin seguro)" : "1ª cuota (sin seguro)";
     const pl = o.cuotaPlazo ? ` · ${o.cuotaPlazo} meses` : "";
-    return kind + pl + ": " + fmtCuota(o.cuota);
+    const tp = o.cuotaTipo ? ` · ${o.cuotaTipo}` : "";
+    return kind + pl + tp + ": " + fmtCuota(o.cuota);
+  }
+
+  // Galicia también ofrece UVA: se informa aparte, aclarando que se ajusta.
+  function uvaCaption(o) {
+    if (!o || !o.cuotaUva || o.cuotaUva.valor == null) return null;
+    return `En UVA: 1ª cuota ${fmtCuota(o.cuotaUva.valor)} (se ajusta todos los meses por inflación)`;
   }
 
   function porMillonCaption(o) {
@@ -406,6 +426,7 @@ const ZharoOferta = (() => {
       if (!o) return "";
       const cap = cuotaCaption(o);
       const pm = porMillonCaption(o);
+      const uv = uvaCaption(o);
       const pdf = o.pdf_url ? `<a class="best-link" href="${esc(o.pdf_url)}" target="_blank" rel="noopener">Ver PDF</a>` : "";
       return `<div class="best-block">
         <div class="best-block-h">${esc(title)}</div>
@@ -413,6 +434,7 @@ const ZharoOferta = (() => {
         ${o.neto != null ? `<div class="best-neto">${esc(fmtNeto(o.neto))} <span>neto</span></div>` : ""}
         ${cap ? `<div class="best-cuota">${esc(cap)}</div>` : ""}
         ${pm ? `<div class="best-cuota best-pm">${esc(pm)}</div>` : ""}
+        ${uv ? `<div class="best-cuota best-pm">${esc(uv)}</div>` : ""}
         ${pdf ? `<div class="best-actions">${pdf}</div>` : ""}
       </div>`;
     };
