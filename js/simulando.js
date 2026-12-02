@@ -248,7 +248,7 @@
         : (cls === "is-ok" ? `<span class="ch-msg">Oferta lista</span>` : "");
       const conf = SIM_CONF.v;
       const yaConf = conf && conf.estado !== "error" && conf.estado !== "ensayo";
-      const puedeConf = !yaConf && cls === "is-ok" && typeof ZharoConfirmar !== "undefined";
+      const puedeConf = !yaConf && (cls === "is-ok" || cls === "is-analisis") && typeof ZharoConfirmar !== "undefined";
       const botonFila = puedeConf ? (f) => `<button type="button" class="cx-confirm" data-sim-confirm="${escapeHtml(ch.id)}" data-plazo="${f.plazo}" data-tipo="${escapeHtml(f.tipo)}" aria-label="Confirmar ${f.plazo} meses"><span class="cf-txt">Confirmar</span><span class="cf-ico" aria-hidden="true">✓</span></button>` : null;
       const pedidoPl = SIM_PLAZO.v;
       const tablas = (typeof ZharoOferta !== "undefined" && ZharoOferta.tablasPlazos) ? ZharoOferta.tablasPlazos(st, pedidoPl, botonFila) : "";
