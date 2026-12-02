@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Consulta</title>
-  <link rel="stylesheet" href="css/app.css?v=pl6">
+  <link rel="stylesheet" href="css/app.css?v=pl7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -108,6 +108,25 @@
             <td class="cx-pl-btn">${btn}</td></tr>`;
         };
         const cab = `<tr><th>Plazo</th><th>Neto</th><th>1ª cuota</th><th></th></tr>`;
+        // Tasa fija y UVA (o Línea Clásica y Plus): un recuadro por producto con todos sus plazos.
+        if (variosTipos) {
+          const tipos = [...new Set(filas.map(f => f.tipo))].sort((a, b) =>
+            (/uva|plus/i.test(a) ? 1 : 0) - (/uva|plus/i.test(b) ? 1 : 0));
+          const filaSola = (f) => {
+            const es = pedido && f.plazo === Number(pedido);
+            const btn = typeof ZharoConfirmar !== "undefined" ? ZharoConfirmar.boton(id, conf, f.plazo, f.tipo) : "";
+            return `<tr${es ? ' class="is-pedido"' : ""}><td>${f.plazo} m</td>
+              <td>${f.neto != null ? esc(ZharoOferta.fmtNeto(f.neto)) : "—"}</td>
+              <td>${f.cuota != null ? (f.aprox ? "≈ " : "") + esc(ZharoOferta.fmtCuota(f.cuota)) : "—"}</td>
+              <td class="cx-pl-btn">${btn}</td></tr>`;
+          };
+          const notaTipo = (t) => /uva/i.test(t) ? `<p class="cx-pl-note">La cuota UVA se ajusta todos los meses por inflación.</p>` : "";
+          const nota2 = filas.some(f => f.aprox) ? `<p class="cx-pl-note">≈ cuota estimada; la exacta sale en el PDF al recotizar.</p>` : "";
+          return `<div class="cx-pl-boxes">${tipos.map(t => `<div class="cx-pl-box">
+              <div class="cx-pl-box-h">${esc(t)}</div>
+              <table class="cx-pl">${cab}${filas.filter(f => f.tipo === t).map(filaSola).join("")}</table>${notaTipo(t)}
+            </div>`).join("")}</div>${nota2}`;
+        }
         const principales = filas.filter(f => pedido && f.plazo === Number(pedido));
         const resto = filas.filter(f => !(pedido && f.plazo === Number(pedido)));
         const top = principales.length ? principales : filas.slice(0, 1);

@@ -393,3 +393,8 @@ pre.payload{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:
   .cx-pl-tipo{display:block;font-size:11px;color:var(--muted);font-weight:400}
 }
 .cx-revision{margin:8px 0 4px;padding:8px 12px;border-left:3px solid var(--blue);background:rgba(228,35,59,.05);font-size:13px;line-height:1.4;border-radius:4px}
+.cx-pl-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:8px 0;max-width:900px}
+.cx-pl-box{border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:10px 12px}
+.cx-pl-box-h{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:4px;color:var(--blue)}
+.cx-pl-box .cx-pl{max-width:none}
+.cx-pl tr.is-pedido td{font-weight:700}
