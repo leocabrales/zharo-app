@@ -155,6 +155,14 @@
     }).join("")}</div>`;
   }
 
+  // Neto del resumen: con tasa fija y UVA, el de tasa fija (no se mezclan productos); sin la Línea Plus.
+  function netoResumen(st) {
+    const opts = Array.isArray(st?.options) ? st.options.filter(Boolean) : [];
+    const fijas = opts.filter((o) => !/uva|plus/i.test(String(o.tipo || "")) && parseAmt(o.neto) != null);
+    if (fijas.length && opts.some((o) => /uva/i.test(String(o.tipo || "")))) return Math.max(...fijas.map((o) => parseAmt(o.neto)));
+    return st?.neto;
+  }
+
   function netoHtml(ch, st) {
     if (ch.id === "nacion") return nacionHtml(st);
     const options = galiciaOptions(ch, st);
@@ -195,7 +203,7 @@
     return `<div class="ch-tip ch-tip-tab"><div class="tip-h">${titulo}</div><table class="tip-tab">${head}${body}</table></div>`;
   }
 
-  function copyHtml(ch, st) {
+  function copyHtml(ch, st, sinTablaPlazos) {
     let { tip, note } = channelCopy(ch, st);
     // El aviso de codeudor viene pegado al de plazos: va en su propio renglón.
     const all = [tip, note].filter(Boolean).join(" ");
@@ -206,7 +214,8 @@
     }
     const tabla = tip ? plazosTablaHtml(tip) : (note ? plazosTablaHtml(note) : null);
     if (tabla && !tip) note = "";
-    const tipHtml = tabla || (tip ? `<p class="ch-tip">${escapeHtml(tip)}</p>` : "");
+    if (sinTablaPlazos && tabla) { tip = ""; if (!note || plazosTablaHtml(note)) note = ""; }   // ya están en la tabla de plazos
+    const tipHtml = (sinTablaPlazos ? "" : tabla) || (tip ? `<p class="ch-tip">${escapeHtml(tip)}</p>` : "");
     const codHtml = cod ? `<p class="ch-note ch-cod">💡 ${escapeHtml(cod[0].trim())}</p>` : "";
     return `${tipHtml}${note ? `<p class="ch-note">${escapeHtml(note)}</p>` : ""}${codHtml}`;
   }
@@ -239,16 +248,19 @@
         : (cls === "is-ok" ? `<span class="ch-msg">Oferta lista</span>` : "");
       const conf = SIM_CONF.v;
       const yaConf = conf && conf.estado !== "error" && conf.estado !== "ensayo";
-      const confBtn = (!yaConf && cls === "is-ok" && typeof ZharoConfirmar !== "undefined")
-        ? `<button type="button" class="cx-confirm" data-sim-confirm="${escapeHtml(ch.id)}">Confirmar</button>` : "";
+      const puedeConf = !yaConf && cls === "is-ok" && typeof ZharoConfirmar !== "undefined";
+      const botonFila = puedeConf ? (f) => `<button type="button" class="cx-confirm" data-sim-confirm="${escapeHtml(ch.id)}" data-plazo="${f.plazo}" data-tipo="${escapeHtml(f.tipo)}" aria-label="Confirmar ${f.plazo} meses"><span class="cf-txt">Confirmar</span><span class="cf-ico" aria-hidden="true">✓</span></button>` : null;
+      const pedidoPl = SIM_PLAZO.v;
+      const tablas = (typeof ZharoOferta !== "undefined" && ZharoOferta.tablasPlazos) ? ZharoOferta.tablasPlazos(st, pedidoPl, botonFila) : "";
+      const confBtn = "";
       const confBanner = (conf && conf.canal === ch.id && typeof ZharoConfirmar !== "undefined") ? ZharoConfirmar.banner(conf) : "";
       result = `<div class="ch-result">
-        ${netoHtml(ch, st)}
-        ${(typeof ZharoOferta !== "undefined" && ch.id !== "nacion") ? ZharoOferta.plazosHtml(st, ch.id) : ""}
+        ${tablas ? `<div class="ch-neto"><small>NETO AGENCIA</small>${escapeHtml(money(netoResumen(st)))}</div>${tablas}`
+                 : `${netoHtml(ch, st)}${(typeof ZharoOferta !== "undefined" && ch.id !== "nacion") ? ZharoOferta.plazosHtml(st, ch.id) : ""}`}
         ${(pdf || confBtn) ? `<div class="ch-actions">${pdf}${confBtn}</div>` : ""}
         ${confBanner}
         ${(cls === "is-ok" && typeof ZharoRequisitos !== "undefined") ? ZharoRequisitos.html(ch.id) : ""}
-        ${copyHtml(ch, st)}
+        ${copyHtml(ch, st, !!tablas)}
       </div>`;
     } else if (cls === "is-stop") {
       result = `<div class="ch-result"><div class="ch-msg">No cotizado.</div></div>`;
@@ -279,6 +291,7 @@
 
   // Confirmar desde la cotización en vivo: toma el plazo marcado en la tarjeta del canal.
   const SIM_CONF = { v: null, loaded: false };
+  const SIM_PLAZO = { v: null };
 
   function selDeTarjeta(card, chId, st) {
     const boxes = [...card.querySelectorAll("[data-plazo-box]")];
@@ -321,7 +334,18 @@
       const chId = b.getAttribute("data-sim-confirm");
       const st = caso && caso.channels ? caso.channels[chId] : null;
       const card = b.closest(".ch");
-      const sel = selDeTarjeta(card, chId, st);
+      let sel = selDeTarjeta(card, chId, st);
+      if (b.hasAttribute("data-plazo")) {          // botón de una fila: ese plazo y ese producto
+        const pl = Number(b.getAttribute("data-plazo")), tipo = b.getAttribute("data-tipo") || "";
+        const uva = /uva/i.test(tipo);
+        const opts = Array.isArray(st && st.options) ? st.options : [];
+        const o = opts.find((x) => x && String(x.tipo || "").toLowerCase() === tipo.toLowerCase())
+          || opts.find((x) => x && /uva/i.test(x.tipo || "") === uva && !/l[ií]nea/i.test(x.tipo || "")) || opts[0] || {};
+        const p = (o.plazos || []).find((x) => x && Number(x.plazo) === pl) || {};
+        sel = { plazo: pl, tipo: chId === "nacion" && !uva ? "Tasa fija" : tipo,
+          cuota: p.primera_cuota ?? (Number(o.plazo) === pl ? o.primera_cuota : null),
+          neto: p.neto ?? o.neto ?? (st && st.neto) ?? null };
+      }
       ZharoConfirmar.abrir(caso, { id: chId, neto: sel.neto }, (conf) => {
         SIM_CONF.v = conf || { estado: "pendiente", canal: chId, plazo: sel.plazo, tipo: sel.tipo };
         paintChannels(caso);
@@ -339,6 +363,7 @@
   }
 
   function paintChannels(caso, opts = {}) {
+    SIM_PLAZO.v = (caso && Number(caso.plazo)) || null;
     const box = $("channels");
     const prev = {};
     for (const ch of CHANNELS) {
@@ -533,7 +558,7 @@
         const row = { tipo, plazo: o.plazo };
         for (const k of ["tna", "tea", "cft", "primera_cuota", "neto", "total_financiado", "diferencia"]) if (o[k] != null && o[k] !== "") row[k] = o[k];
         if (typeof o.alcanza === "boolean") row.alcanza = o.alcanza;
-        if (Array.isArray(o.plazos)) row.plazos = o.plazos.filter((x) => x && x.plazo != null).map((x) => ({ plazo: x.plazo, primera_cuota: x.primera_cuota ?? null })).slice(0, 12);
+        if (Array.isArray(o.plazos)) row.plazos = o.plazos.filter((x) => x && x.plazo != null).map((x) => ({ plazo: x.plazo, primera_cuota: x.primera_cuota ?? null, neto: x.neto ?? null, aprox: !!x.aprox })).slice(0, 12);
         out.push(row);
         continue;
       }
@@ -546,7 +571,7 @@
       }
       if (Array.isArray(o.plazos)) {
         row.plazos = o.plazos.filter((x) => x && x.plazo != null).map((x) => ({
-          plazo: x.plazo, primera_cuota: x.primera_cuota ?? null
+          plazo: x.plazo, primera_cuota: x.primera_cuota ?? null, neto: x.neto ?? null, aprox: !!x.aprox
         })).slice(0, 12);
       }
       if (row.neto == null && row.primera_cuota == null && !row.plazos) continue;

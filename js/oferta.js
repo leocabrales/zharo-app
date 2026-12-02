@@ -577,7 +577,38 @@ const ZharoOferta = (() => {
     });
   }
 
+  // Tabla de plazos por producto (igual que en Mis consultas): un recuadro por Tasa fija / UVA / Línea.
+  function tablasPlazos(ch, pedido, boton) {
+    const filas = [];
+    for (const op of ((ch && ch.options) || []).filter(Boolean)) {
+      const tipo = esUva(op) ? "UVA" : (/l[ií]nea/i.test(op.tipo || "") ? String(op.tipo) : "Tasa fija");
+      const lista = Array.isArray(op.plazos) && op.plazos.length ? op.plazos : [{ plazo: op.plazo, primera_cuota: op.primera_cuota }];
+      for (const p of lista) {
+        if (!p || !p.plazo) continue;
+        filas.push({ plazo: Number(p.plazo), tipo, neto: num(p.neto) ?? num(op.neto) ?? num(ch.neto),
+          cuota: num(p.primera_cuota), aprox: !!p.aprox });
+      }
+    }
+    if (!filas.length) return "";
+    filas.sort((a, b) => a.plazo - b.plazo);
+    const tipos = [...new Set(filas.map((f) => f.tipo))].sort((a, b) => (/uva|plus/i.test(a) ? 1 : 0) - (/uva|plus/i.test(b) ? 1 : 0));
+    const cab = `<tr><th>Plazo</th><th>Neto</th><th>1ª cuota</th><th></th></tr>`;
+    const fila = (f) => {
+      const es = pedido && f.plazo === Number(pedido);
+      return `<tr${es ? ' class="is-pedido"' : ""}><td>${f.plazo} m${es ? ' <span class="cx-pl-chip">Pedido</span>' : ""}</td>
+        <td>${f.neto != null ? esc(fmtNeto(f.neto)) : "—"}</td>
+        <td>${f.cuota != null ? (f.aprox ? "≈ " : "") + esc(fmtCuota(f.cuota)) : "—"}</td>
+        <td class="cx-pl-btn">${boton ? boton(f) : ""}</td></tr>`;
+    };
+    return `<div class="cx-pl-boxes">${tipos.map((t) => `<div class="cx-pl-box">
+        <div class="cx-pl-box-h">${esc(t)}</div>
+        <table class="cx-pl">${cab}${filas.filter((f) => f.tipo === t).map(fila).join("")}</table>
+        ${/uva/i.test(t) ? `<p class="cx-pl-note">La cuota UVA se ajusta todos los meses por inflación.</p>` : ""}
+      </div>`).join("")}</div>`;
+  }
+
   return {
+    tablasPlazos,
     offerList, bestOption, plazosOf, plazosHtml, wirePlazos, shareSummary, share, waUrl, wire, cardHtml, shareBtn,
     fmtNeto, fmtCuota, cuotaCaption, requestedPlazo, num, clientName, sugerencia, prefetch,
   };
