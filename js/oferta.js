@@ -78,7 +78,13 @@ const ZharoOferta = (() => {
     return fallback;
   }
 
+  const esUva = (o) => /uva/i.test(String((o && o.tipo) || ""));
+
   function netoFrom(ch) {
+    // Con tasa fija y UVA, el resumen es la tasa fija: neto y cuota tienen que ser del mismo producto.
+    const optsAll = Array.isArray(ch && ch.options) ? ch.options : [];
+    const fijas = optsAll.filter((o) => o && !esUva(o) && !/plus/i.test(String(o.tipo || "")) && num(o.neto) != null);
+    if (fijas.length && optsAll.some((o) => o && esUva(o))) return Math.max(...fijas.map((o) => num(o.neto)));
     const direct = num(ch && ch.neto);
     let best = direct;
     if (Array.isArray(ch && ch.options)) {
@@ -91,9 +97,20 @@ const ZharoOferta = (() => {
     return best;
   }
 
-  const esUva = (o) => /uva/i.test(String((o && o.tipo) || ""));
-
   // Tasa fija primero: la UVA arranca más barata pero se ajusta todos los meses, no se mezcla con la fija.
+  // UVA al plazo: su propio neto (en Galicia la UVA suele dar más capital) y su 1ª cuota.
+  function uvaAl(uvas, plazo) {
+    const c = cuotaFromOptions(uvas, plazo);
+    if (!c) return null;
+    let neto = null;
+    for (const o of uvas) {
+      const hit = (o.plazos || []).find((x) => x && Number(x.plazo) === Number(c.plazo));
+      neto = num(hit && hit.neto) ?? (Number(o.plazo) === Number(c.plazo) ? num(o.neto) : null) ?? num(o.neto);
+      if (neto != null) break;
+    }
+    return Object.assign(c, { neto });
+  }
+
   function cuotaFrom(ch, plazo) {
     const opts = Array.isArray(ch && ch.options) ? ch.options : null;
     if (opts) {
@@ -154,7 +171,7 @@ const ZharoOferta = (() => {
         cuotaKind: cuota ? cuota.kind : null,
         cuotaPlazo: cuota ? cuota.plazo : null,
         cuotaTipo: cuota ? (cuota.tipo || null) : null,
-        cuotaUva: (cuota && cuota.tipo === "Tasa fija") ? cuotaFromOptions((ch.options || []).filter(esUva), cuota.plazo) : null,
+        cuotaUva: (cuota && cuota.tipo === "Tasa fija") ? uvaAl((ch.options || []).filter(esUva), cuota.plazo) : null,
         costo: costoAlPlazo(ch, plazo),
         pdf_url: ch.pdf_url || null,
       });
@@ -262,7 +279,9 @@ const ZharoOferta = (() => {
   // Galicia también ofrece UVA: se informa aparte, aclarando que se ajusta.
   function uvaCaption(o) {
     if (!o || !o.cuotaUva || o.cuotaUva.valor == null) return null;
-    return `En UVA: 1ª cuota ${fmtCuota(o.cuotaUva.valor)} (se ajusta todos los meses por inflación)`;
+    const u = o.cuotaUva;
+    return `En UVA: ${u.neto != null ? "hasta " + fmtNeto(u.neto) + " · " : ""}1ª cuota ${fmtCuota(u.valor)}`
+      + `${u.plazo ? " a " + u.plazo + " meses" : ""} (se ajusta todos los meses por inflación)`;
   }
 
   function porMillonCaption(o) {
@@ -446,11 +465,16 @@ const ZharoOferta = (() => {
     } else {
       body = block("Mayor capital", best.mayorNeto) + block("Menor costo", best.menorCuota);
     }
+    const mostrados = new Set([best.mayorNeto && best.mayorNeto.id, best.menorCuota && best.menorCuota.id]);
+    const techo = Math.max(0, ...best.offers.map((o) => o.neto || 0));
+    const uvaExtra = best.offers.filter((o) => !mostrados.has(o.id) && o.cuotaUva && o.cuotaUva.neto > techo)
+      .map((o) => `<div class="best-tip">${esc(o.nombre)} ${esc(uvaCaption(o).replace(/^En UVA: /, "en UVA: "))}</div>`).join("");
     const tip = sugerencia(caso, best);
     try { prefetch(caso); } catch (_) {}
     return `<div class="best-card ${theme || ""}">
       <div class="best-kicker">Mejor opción</div>
       ${body}
+      ${uvaExtra}
       ${tip ? `<div class="best-tip">Sugerencia: ${esc(tip)}</div>` : ""}
       <div class="best-share">${shareBtn("all")}${(typeof ZharoPrefill !== "undefined" && !opts.hideOtroMonto) ? ` <a class="share-btn share-btn-mini" href="cargar.html" data-prefill="otro_monto">¿Otro monto?</a>` : ""}</div>
     </div>`;
