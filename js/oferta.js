@@ -200,7 +200,14 @@ const ZharoOferta = (() => {
     const withNeto = offers.filter((o) => o.neto != null);
     const mayorNeto = withNeto.length ? [...withNeto].sort(cmpNeto)[0] : null;
     // "Más barata": menor cuota por cada $1M de neto, al plazo pedido (solo bancos con cuota a ese plazo).
-    const withCosto = offers.filter((o) => o.costo);
+    // Se compara a igual monto: solo canales que llegan al neto pedido (el cliente elige capital primero).
+    // Si ninguno llega (o se pidió "máximo"), se comparan todos.
+    const pedido = num(caso && (caso.neto_pedido ?? caso.neto));
+    let withCosto = offers.filter((o) => o.costo);
+    if (pedido) {
+      const llegan = withCosto.filter((o) => o.neto != null && o.neto >= pedido * 0.995);
+      if (llegan.length) withCosto = llegan;
+    }
     const barata = withCosto.length ? [...withCosto].sort(cmpCosto)[0] : null;
     const menorCuota = barata ? Object.assign({}, barata, {
       cuota: barata.costo.cuota, cuotaPlazo: barata.costo.plazo, cuotaKind: "primera",
