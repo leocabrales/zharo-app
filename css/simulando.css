@@ -294,3 +294,13 @@
 @media (max-width:600px){
   .ch .cx-pl .cx-confirm{background:transparent;border:1.5px solid #22c55e;color:#4ade80}
 }
+
+/* Tablas de plazos en la cotización en vivo: la tarjeta es angosta, así que los recuadros
+   (Tasa fija / UVA) van uno abajo del otro según el ancho de la tarjeta, no de la pantalla. */
+.ch{container-type:inline-size}
+@container (max-width:760px){
+  .ch .cx-pl-boxes{grid-template-columns:1fr}
+}
+.ch .cx-pl-box{min-width:0}
+.ch .cx-pl th,.ch .cx-pl td{padding:8px 10px}
+.ch .cx-pl td:last-child,.ch .cx-pl th:last-child{text-align:right;width:1%;white-space:nowrap}
