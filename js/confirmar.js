@@ -64,13 +64,14 @@ const ZharoConfirmar = (() => {
 
   function banner(conf) {
     if (!conf) return "";
-    const cls = conf.estado === "cargada" ? "st-ok" : conf.estado === "error" ? "st-no" : "st-review";
+    const rechZ = conf.estado === "cargada" && /rechaz/i.test(String(conf.mensaje || ""));
+    const cls = rechZ ? "st-no" : conf.estado === "cargada" ? "st-ok" : conf.estado === "error" ? "st-no" : "st-review";
     const op = (conf.plazo ? ` a ${esc(conf.plazo)} meses` : "") + (conf.tipo && /uva/i.test(conf.tipo) ? " (UVA)" : "")
       + (conf.op ? ` · Operación #${esc(conf.op)}` : "");
     const msg = (conf.mensaje ? `<div class="cx-conf-msg">${esc(conf.mensaje)}</div>` : "")
       + (conf.mas_capital ? `<div class="cx-conf-msg">Pedido de más capital: neto ${esc(typeof ZharoOferta !== "undefined" ? ZharoOferta.fmtNeto(conf.mas_capital) : conf.mas_capital)} (revisión manual)</div>` : "");
     const otra = (conf.estado === "error" || conf.estado === "ensayo") ? `<div class="cx-conf-msg">Podés volver a confirmar.</div>` : "";
-    return `<div class="cx-conf"><span class="q-st ${cls}"><i></i>${esc(ESTADO[conf.estado] || conf.estado)}</span>
+    return `<div class="cx-conf"><span class="q-st ${cls}"><i></i>${esc(rechZ ? "Cargada, pero rechazada por el sistema de ZARO" : (ESTADO[conf.estado] || conf.estado))}</span>
       <div class="cx-conf-sub">${esc(LABEL[conf.canal] || conf.canal || "")}${op}</div>${msg}${otra}</div>`;
   }
 
