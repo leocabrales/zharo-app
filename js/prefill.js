@@ -9,8 +9,10 @@ const ZharoPrefill = (() => {
 
   function fromCaso(caso, mode) {
     const c = caso || {};
-    const raw = c._raw && typeof c._raw === "object" ? c._raw : c;
-    const vehiculo = c.vehiculo || raw.vehiculo || raw.auto || "";
+    const pay = c.payload || (c._raw && c._raw.payload) || {};
+    const form = (pay && typeof pay.form === "object" && pay.form) || c.form || {};
+    const raw = { ...form, ...(c._raw && typeof c._raw === "object" ? c._raw : {}) };
+    const vehiculo = c.vehiculo || c.auto || raw.vehiculo || raw.auto || "";
     const netoSrc = c.neto_pedido ?? raw.neto_pedido ?? raw.neto;
     const max = netoSrc === "máximo" || (typeof netoSrc === "string" && /m[aá]ximo/i.test(netoSrc));
     const recotizar = mode !== "otro_monto";
@@ -28,7 +30,7 @@ const ZharoPrefill = (() => {
     return {
       mode: recotizar ? "recotizar" : "otro_monto",
       agencia: c.agencia || raw.agencia || "",
-      dni: String(c.dni || raw.dni || "").replace(/\D/g, "").slice(0, 8),
+      dni: String(c.dni || raw.dni || form.dni || "").replace(/\D/g, "").slice(0, 8),
       nombre: c.nombre || raw.nombre || "",
       anio: String(raw.anio || c.anio || yearFromVehicle(vehiculo) || ""),
       marca,
