@@ -30,6 +30,7 @@
       </div>
     </header>
   <div class="wrap">
+    <a class="ficha-back" href="casos.html" onclick="return zhBack()">← Volver</a>
     <div id="devBanner" class="hidden"></div>
 <div class="card">
       <label>Agencia</label>
@@ -102,5 +103,6 @@
   <script src="js/ui.js?v=sec1"></script>
   <script src="js/agencias.js?v=ag1"></script>
   <script src="js/cargar.js?v=ag1"></script>
+<script>function zhBack(){try{if(document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1){history.back();return false;}}catch(e){}return true;}</script>
 </body>
 </html>
