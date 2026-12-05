@@ -20,38 +20,19 @@ const ZharoConfirmar = (() => {
     } catch { return ""; }
   }
 
-  async function exec() {
-    if (typeof ZharoConfig === "undefined" || !ZharoConfig.gasExecUrl) return "";
-    try { return await ZharoConfig.gasExecUrl(false); } catch { return ""; }
-  }
-
   async function estado(caseId) {
-    const t = token(), e = await exec();
-    if (!t || !e) return null;
+    if (!token()) return null;
     try {
-      const u = new URL(e);
-      u.searchParams.set("action", "confirm_status");
-      u.searchParams.set("case_id", caseId);
-      u.searchParams.set("id_token", t);
-      u.searchParams.set("t", String(Date.now()));
-      const r = await fetch(u.toString(), { cache: "no-store", mode: "cors", credentials: "omit", redirect: "follow" });
-      const d = await r.json();
+      const d = await ZharoConfig.gasCall("confirm_status", { case_id: caseId });
       return d && d.ok ? (d.confirm || null) : null;
     } catch { return null; }
   }
 
   async function enviar(caseId, canal, datos, sel) {
-    const t = token(), e = await exec();
-    if (!t) return { ok: false, error: "Tu sesión venció. Volvé a entrar." };
-    if (!e) return { ok: false, error: "No se pudo conectar. Probá de nuevo." };
+    if (!token()) return { ok: false, error: "Tu sesión venció. Volvé a entrar." };
     try {
-      const r = await fetch(e, {
-        method: "POST", cache: "no-store", mode: "cors", credentials: "omit",
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify({ source: "zharo-web", action: "confirmar", id_token: t, case_id: caseId, canal, datos,
-          plazo: sel && sel.plazo || null, tipo: sel && sel.tipo || "" }),
-      });
-      return await r.json();
+      return await ZharoConfig.gasCall("confirmar", { source: "zharo-web", case_id: caseId, canal, datos,
+        plazo: sel && sel.plazo || null, tipo: sel && sel.tipo || "" });
     } catch { return { ok: false, error: "No se pudo conectar. Probá de nuevo." }; }
   }
 

@@ -52,7 +52,7 @@
     $("clientName").textContent = caso.nombre || (caso.remoteOnly ? "Cotización" : "Cliente");
     const netoKnown = caso.neto != null && caso.neto !== "";
     const chips = [
-      caso.dni ? `<span class="sim-chip">DNI <span class="mono">${caso.dni}</span></span>` : "",
+      caso.dni ? `<span class="sim-chip">DNI <span class="mono">${escapeHtml(caso.dni)}</span></span>` : "",
       caso.agencia ? `<span class="sim-chip">${escapeHtml(caso.agencia)}</span>` : "",
       caso.auto ? `<span class="sim-chip">${escapeHtml(caso.auto)}</span>` : "",
       (netoKnown || !caso.remoteOnly) ? `<span class="sim-chip">Neto ${escapeHtml(String(caso.neto ?? "máximo"))}</span>` : "",
@@ -243,7 +243,7 @@
     let result = "";
     if (cls === "is-ok" || cls === "is-analisis") {
       const pdf = st?.pdf_url
-        ? `<a class="ch-pdf" href="${escapeHtml(st.pdf_url)}" target="_blank" rel="noopener">Abrir PDF</a>` +
+        ? `<a class="ch-pdf" href="${escapeHtml(/^drive:[A-Za-z0-9_.-]+\/[a-z]+$/.test(st.pdf_url) ? st.pdf_url : "#")}" target="_blank" rel="noopener">Abrir PDF</a>` +
           (typeof ZharoOferta !== "undefined" ? ZharoOferta.shareBtn(ch.id, "share-btn-ch") : "")
         : (cls === "is-ok" ? `<span class="ch-msg">Oferta lista</span>` : "");
       const conf = SIM_CONF.v;
@@ -625,50 +625,6 @@
     }
   }
 
-  function startDemo(caso) {
-    const plan = [
-      { at: 1800, id: "columbia", state: "pre_aprobado", neto: 4850000, pdf_url: "" },
-      { at: 3800, id: "galicia", state: "sin_oferta" },
-      { at: 5600, id: "creditcar", state: "sujeto_analisis", neto: 4200000, pdf_url: "" },
-    ];
-    // Variación leve según dni. El 0 final es par (0 % 2 === 0).
-    const lastDigit = String(caso.dni || "").slice(-1);
-    const seed = /^\d$/.test(lastDigit) ? Number(lastDigit) : 1;
-    if (seed % 2 === 0) {
-      plan[0] = { at: 1600, id: "columbia", state: "sin_oferta" };
-      plan[1] = {
-        at: 3400,
-        id: "galicia",
-        state: "pre_aprobado",
-        neto: 5100000,
-        pdf_url: "",
-        message: "Este canal ajusta el monto según lo que puede pagar el cliente. A 18 meses: neto hasta $12.000.000 (cuota aprox $1.211.009).",
-        options: [
-          { tipo: "TASA FIJA", neto: 5100000 },
-          { tipo: "UVA", neto: 4700000 },
-        ],
-      };
-    }
-    for (const step of plan) {
-      setTimeout(() => {
-        const fresh = ensureChannels(ZharoCasos.get(caso.id) || caso);
-        fresh.channels[step.id] = {
-          state: step.state,
-          neto: step.neto ?? null,
-          pdf_url: step.pdf_url || null,
-          message: step.message || null,
-          tip_plazos: step.tip_plazos || null,
-          options: step.options || null,
-          updated_at: new Date().toISOString(),
-        };
-        if (settledCount(fresh) === CHANNELS.length) fresh.status = "listo";
-        else fresh.status = "cotizando";
-        ZharoCasos.update(fresh.id, { channels: fresh.channels, status: fresh.status });
-        paintChannels(fresh, { flip: true });
-      }, step.at);
-    }
-  }
-
   function listenLocal(casoId) {
     try {
       const bc = new BroadcastChannel("zharo_casos");
@@ -685,16 +641,16 @@
     });
   }
 
+
   async function boot() {
     const user = await ZharoAuth.requireAuth();
     if (!user) return;
 
     const params = q();
     const id = params.get("id");
-    const forceDemo = params.get("demo") === "1";
 
     let caso = id ? ZharoCasos.get(id) : null;
-    if (!caso && id && !forceDemo) {
+    if (!caso && id) {
       // The public status file has no nombre and no DNI. Paint the banks anyway.
       caso = ZharoCasos.add({
         id,
@@ -711,34 +667,13 @@
       });
     }
     if (!caso) {
-      if (forceDemo) {
-        caso = ZharoCasos.add({
-          email: user.email,
-          agencia: "Demo Agencia",
-          dni: "30111222",
-          nombre: "Cliente Demo",
-          auto: "VW Gol Trend 2020",
-          neto: "máximo",
-          plazo: "48",
-          status: "cotizando",
-          channels: null,
-          demo: true,
-        });
-        history.replaceState(null, "", "simulando.html?id=" + encodeURIComponent(caso.id) + "&demo=1");
-      } else {
-        $("clientName").textContent = "Caso no encontrado";
-        $("clientMeta").innerHTML = `<span class="sim-chip">Volvé a Mis consultas e ingresá de nuevo</span>`;
-        $("channels").innerHTML = `<p class="muted" style="padding:16px;color:#fff">No hay un caso con este id en este dispositivo. Si cotizaste acá, no borres el almacenamiento del sitio.</p>`;
-        return;
-      }
+      $("clientName").textContent = "Caso no encontrado";
+      $("clientMeta").innerHTML = `<span class="sim-chip">Volvé a Mis consultas e ingresá de nuevo</span>`;
+      $("channels").innerHTML = `<p class="muted" style="padding:16px;color:#fff">No hay un caso con este id en este dispositivo.</p>`;
+      return;
     }
 
     caso = ensureChannels(caso);
-    // Si alguna vez quedó marcado demo pero ya hay status real, no volver a demo
-    if (caso.demo && !forceDemo) {
-      ZharoCasos.update(caso.id, { demo: false });
-      caso.demo = false;
-    }
     if (caso.status === "enviado") {
       ZharoCasos.update(caso.id, { status: "cotizando" });
       caso.status = "cotizando";
@@ -751,14 +686,6 @@
     listenLocal(caso.id);
 
     const hasStatusBase = !!statusUrlFor(caso.id);
-    // Demo SOLO con ?demo=1 explícito. Nunca al reabrir una cotización real.
-    const useDemo = forceDemo && settledCount(caso) < CHANNELS.length;
-
-    if (useDemo) {
-      startDemo(caso);
-      return;
-    }
-
     if (hasStatusBase) {
       let missStreak = 0;
       const tick = async () => {
@@ -772,7 +699,7 @@
           setTimeout(tick, missStreak >= 8 ? 8000 : 2500);
         }
       };
-      // Siempre pedimos el status al abrir (también si ya está listo) para no mostrar demo viejo
+      // Siempre pedimos el status al abrir (también si ya está listo)
       setTimeout(tick, 200);
     }
   }

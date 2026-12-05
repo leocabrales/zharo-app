@@ -2,7 +2,8 @@
 <html lang="es-AR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <meta name="referrer" content="strict-origin">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#FB3449">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
@@ -13,7 +14,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ZHARO">
   <title>ZHARO · Mis consultas</title>
-  <link rel="stylesheet" href="css/app.css?v=pl13">
+  <link rel="stylesheet" href="css/app.css?v=sec2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -59,15 +60,14 @@
     <a href="index.html" data-nav="home">Inicio</a>
     <a href="cargar.html" data-nav="cargar">Cargar</a>
     <a href="casos.html" data-nav="casos" class="active">Mis consultas</a>
-    <a href="config.html" data-nav="config">Config</a>
   </div></div>
 
-  <script src="js/config.js?v=priv2"></script>
-  <script src="js/auth.js?v=home1"></script>
-  <script src="js/casos.js?v=pl1"></script>
-  <script src="js/seguimiento.js?v=oferta1"></script>
-  <script src="js/ui.js?v=priv2"></script>
-  <script src="js/pdf.js?v=priv2"></script>
+  <script src="js/config.js?v=sec2"></script>
+  <script src="js/auth.js?v=sec2"></script>
+  <script src="js/casos.js?v=sec2"></script>
+  <script src="js/seguimiento.js?v=sec2"></script>
+  <script src="js/ui.js?v=sec2"></script>
+  <script src="js/pdf.js?v=sec2"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
       const u = await ZharoAuth.requireAuth();
@@ -183,10 +183,10 @@
       let lastSig = "";
       async function syncFeed() {
         const feed = await ZharoCasos.fetchFeed(u);
-        if (feed.notModified) return;
-        if (feed.error && state.all.length) return;
+        if (feed.notModified) return false;
+        if (feed.error && state.all.length) return false;
         const sig = JSON.stringify(feed.casos || []) + "\n" + (feed.updated_at || "") + "\n" + (feed.error || "");
-        if (sig === lastSig) return;
+        if (sig === lastSig) return false;
         lastSig = sig;
         lastFeed = feed;
         state.all = ZharoCasos.mergeCases(ZharoCasos.mine(u.email), feed.casos || []);
@@ -197,13 +197,25 @@
         else if (feed.error) note.textContent = "Consultas de este dispositivo.";
         else note.textContent = "Solo ves las consultas que cargaste vos.";
         refresh();
+        return true;
       }
       await syncFeed();
+      // Actualiza cada 2,5 s; si no hay cambios espera cada vez más (hasta 60 s) y se pausa con la pestaña oculta.
+      let espera = 2500, timer = 0;
       const again = async () => {
-        await syncFeed();
-        setTimeout(again, 2500);
+        timer = 0;
+        if (document.hidden) return;
+        let cambio = false;
+        try { cambio = await syncFeed(); } catch (_) {}
+        espera = cambio ? 2500 : Math.min(espera * 2, 60000);
+        timer = setTimeout(again, espera);
       };
-      setTimeout(again, 2500);
+      timer = setTimeout(again, espera);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) { if (timer) { clearTimeout(timer); timer = 0; } return; }
+        espera = 2500;
+        if (!timer) timer = setTimeout(again, 300);
+      });
       try {
         const bc = new BroadcastChannel("zharo_casos");
         bc.onmessage = () => {

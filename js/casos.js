@@ -24,8 +24,12 @@ const ZharoCasos = (() => {
     try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch { return []; }
   }
 
+  // En el dispositivo quedan solo los casos de los últimos 30 días (y como mucho 100). Al salir se borran todos.
+  const MAX_DIAS_LOCAL = 30;
   function writeKey(k, arr) {
-    localStorage.setItem(k, JSON.stringify((arr || []).slice(0, 100)));
+    const limite = Date.now() - MAX_DIAS_LOCAL * 86400000;
+    const vivos = (arr || []).filter((c) => !c || !c.createdAt || Date.parse(c.createdAt) >= limite);
+    localStorage.setItem(k, JSON.stringify(vivos.slice(0, 100)));
   }
 
   function mergeById(into, extra) {
@@ -149,7 +153,7 @@ const ZharoCasos = (() => {
   function statusBase() {
     const base = (typeof ZharoConfig !== "undefined" && ZharoConfig.get)
       ? ZharoConfig.get("statusBaseUrl")
-      : "https://raw.githubusercontent.com/leocabrales/zharo-app/main/status";
+      : "status";
     return String(base).replace(/\/$/, "");
   }
 
@@ -172,17 +176,9 @@ const ZharoCasos = (() => {
 
   async function fetchGasFeed() {
     const token = idToken();
-    if (!token || typeof ZharoConfig === "undefined" || !ZharoConfig.fetchLiveJson) return null;
+    if (!token || typeof ZharoConfig === "undefined" || !ZharoConfig.gasCall) return null;
     try {
-      const exec = await (ZharoConfig.gasExecUrl ? ZharoConfig.gasExecUrl(false) : "");
-      if (!exec) return null;
-      const u = new URL(exec);
-      u.searchParams.set("action", "casos_feed");
-      u.searchParams.set("id_token", token);
-      u.searchParams.set("t", String(Date.now()));
-      const r = await fetch(u.toString(), { method: "GET", cache: "no-store", mode: "cors", credentials: "omit", redirect: "follow" });
-      if (!r.ok) return null;
-      const data = await r.json();
+      const data = await ZharoConfig.gasCall("casos_feed");
       if (!data || data.ok !== true || data.scoped !== true || !Array.isArray(data.casos)) return null;
       return data;
     } catch { return null; }

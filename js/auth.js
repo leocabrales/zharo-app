@@ -33,8 +33,24 @@ const ZharoAuth = (() => {
     localStorage.setItem(ZharoConfig.KEYS.user, JSON.stringify(u));
   }
 
-  function logout() {
-    localStorage.removeItem(ZharoConfig.KEYS.user);
+  // Borra todo lo de ZHARO que quedó en este dispositivo (sesión, casos guardados, formularios precargados).
+  function borrarDatosLocales() {
+    for (const store of [localStorage, sessionStorage]) {
+      try {
+        const keys = [];
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          if (k && /^zharo/i.test(k)) keys.push(k);
+        }
+        keys.forEach((k) => store.removeItem(k));
+      } catch (_) {}
+    }
+  }
+
+  async function logout() {
+    try { await ZharoConfig.gasCall("logout", {}, { timeout: 5000 }); } catch (_) {}   // corta la sesión en el servidor
+    borrarDatosLocales();
+    try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (_) {}
     location.href = "index.html";
   }
 
@@ -51,14 +67,9 @@ const ZharoAuth = (() => {
 
   function enterDev() { return null; }   // modo prueba desactivado: sin login real no se usa nada
 
+  // Canjea el login de Google por una sesión del servidor (va en el cuerpo de un POST, nunca en la URL).
   async function whoami(idToken) {
-    const exec = await ZharoConfig.gasExecUrl();
-    const url = new URL(exec);
-    url.searchParams.set("action", "whoami");
-    url.searchParams.set("id_token", idToken);
-    url.searchParams.set("t", String(Date.now()));
-    const r = await fetch(url.toString(), { method: "GET", cache: "no-store", mode: "cors", credentials: "omit", redirect: "follow" });
-    return r.json();
+    return ZharoConfig.gasCall("whoami", {}, { idToken });
   }
 
   function parseJwt(token) {
@@ -75,9 +86,13 @@ const ZharoAuth = (() => {
       alert("No pude leer el login de Google.");
       return;
     }
-    let who = null;
-    try { who = await whoami(response.credential); } catch { who = null; }
-    if (!who || !who.ok) {
+    let who = null, redFalla = false;
+    try { who = await whoami(response.credential); } catch { redFalla = true; }
+    if (redFalla || !who) {
+      alert("No pudimos conectar con ZHARO. Revisá la conexión y probá de nuevo.");
+      return;
+    }
+    if (!who.ok || !who.session) {
       alert("Tu mail no está habilitado en ZHARO.\nPedile a Leo que te dé de alta.");
       return;
     }
@@ -88,10 +103,9 @@ const ZharoAuth = (() => {
       provider: "google",
       verified: true,
       admin: !!who.admin,
-      sub: data.sub || "",
       at: Date.now(),
-      exp: data.exp || null,
-      id_token: response.credential || "",
+      exp: who.exp || null,
+      id_token: who.session,          // sesión del servidor (no el token de Google)
     });
     const q = new URLSearchParams(location.search);
     // Sin destino pedido, va al menú principal (index); si venía de una pantalla, vuelve a esa.
@@ -106,8 +120,7 @@ const ZharoAuth = (() => {
 
     if (!clientId) {
       wrap.innerHTML = `<div class="muted" style="text-align:center">
-        Falta el <b>Google Client ID</b>. Andá a <a href="config.html">Configuración</a> y pegalo
-        (una sola vez, gratis en Google Cloud). Mientras tanto usá <b>modo prueba</b>.
+        No se pudo cargar el login de Google.
       </div>`;
       return;
     }
@@ -134,5 +147,14 @@ const ZharoAuth = (() => {
     });
   }
 
-  return { loadAllow, isAllowed, isAdmin, normEmail, currentUser, saveUser, logout, requireAuth, enterDev, initGoogleButton, onCredential };
+  // Si el servidor dice que la sesión no vale (vencida, revocada o dado de baja), volver a entrar.
+  if (typeof window !== "undefined") {
+    window.addEventListener("zharo:unauthorized", () => {
+      if (/(^|\/)(index\.html)?$/.test(location.pathname)) return;
+      try { localStorage.removeItem(ZharoConfig.KEYS.user); } catch (_) {}
+      requireAuth();
+    });
+  }
+
+  return { loadAllow, borrarDatosLocales, isAllowed, isAdmin, normEmail, currentUser, saveUser, logout, requireAuth, enterDev, initGoogleButton, onCredential };
 })();

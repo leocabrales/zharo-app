@@ -9,18 +9,8 @@
       const p = (async () => {
         const m = key.match(/^drive:([A-Za-z0-9_.-]+)\/([a-z]+)$/);
         if (!m) throw new Error("ref");
-        let u = null;
-        try { u = JSON.parse(localStorage.getItem(ZharoConfig.KEYS.user) || "null"); } catch (_) {}
-        if (!u || !u.id_token) throw new Error("unauthorized");
-        const exec = await ZharoConfig.gasExecUrl();
-        const url = new URL(exec);
-        url.searchParams.set("action", "pdf");
-        url.searchParams.set("id", m[1]);
-        url.searchParams.set("canal", m[2]);
-        url.searchParams.set("id_token", u.id_token);
-        url.searchParams.set("t", String(Date.now()));
-        const r = await fetch(url.toString(), { cache: "no-store", mode: "cors", credentials: "omit", redirect: "follow" });
-        const j = await r.json();
+        if (!ZharoConfig.token()) throw new Error("unauthorized");
+        const j = await ZharoConfig.gasCall("pdf", { id: m[1], canal: m[2] });
         if (!j || !j.ok || !j.b64) throw new Error(j && j.error || "sin PDF");
         const bin = atob(j.b64);
         const bytes = new Uint8Array(bin.length);
@@ -36,19 +26,10 @@
   async function abrirPdf(ref, win) {
     const m = String(ref).match(/^drive:([A-Za-z0-9_.-]+)\/([a-z]+)$/);
     if (!m) return;
-    let u = null;
-    try { u = JSON.parse(localStorage.getItem(ZharoConfig.KEYS.user) || "null"); } catch (_) {}
-    if (!u || !u.id_token) { if (win) win.close(); alert("Tu sesión venció. Volvé a entrar."); return; }
+    if (!ZharoConfig.token()) { if (win) win.close(); alert("Tu sesión venció. Volvé a entrar."); return; }
     try {
-      const exec = await ZharoConfig.gasExecUrl();
-      const url = new URL(exec);
-      url.searchParams.set("action", "pdf");
-      url.searchParams.set("id", m[1]);
-      url.searchParams.set("canal", m[2]);
-      url.searchParams.set("id_token", u.id_token);
-      url.searchParams.set("t", String(Date.now()));
-      const r = await fetch(url.toString(), { cache: "no-store", mode: "cors", credentials: "omit", redirect: "follow" });
-      const j = await r.json();
+      const j = await ZharoConfig.gasCall("pdf", { id: m[1], canal: m[2] });
+      if (j && j.error === "rate_limited") throw new Error("rate_limited");
       if (!j || !j.ok || !j.b64) throw new Error(j && j.error || "sin PDF");
       const bin = atob(j.b64);
       const bytes = new Uint8Array(bin.length);
@@ -59,7 +40,9 @@
       setTimeout(() => URL.revokeObjectURL(blobUrl), 120000);
     } catch (e) {
       if (win) win.close();
-      alert(/unauthorized/.test(String(e && e.message)) ? "Tu sesión venció. Volvé a entrar." : "No se pudo abrir el PDF.");
+      const em = String(e && e.message);
+      alert(/unauthorized/.test(em) ? "Tu sesión venció. Volvé a entrar."
+        : /rate_limited/.test(em) ? "Abriste muchos PDF en poco tiempo. Esperá unos minutos." : "No se pudo abrir el PDF.");
     }
   }
   document.addEventListener("click", (ev) => {

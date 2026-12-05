@@ -2,7 +2,8 @@
 <html lang="es-AR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <meta name="referrer" content="strict-origin">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#FB3449">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
@@ -14,8 +15,8 @@
   <meta name="apple-mobile-web-app-title" content="ZHARO">
 
   <title>ZHARO · Aprobado directo</title>
-  <link rel="stylesheet" href="css/app.css?v=pl13">
-  <link rel="stylesheet" href="css/login.css?v=roboto1">
+  <link rel="stylesheet" href="css/app.css?v=sec2">
+  <link rel="stylesheet" href="css/login.css?v=sec2">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,7 +31,6 @@
   </div>
 
   <div class="login-wrap">
-    <div id="devBanner" class="login-dev hidden"></div>
 
     <header class="login-brand">
       <img class="login-logo" src="assets/zaro_logo_blanco.svg" alt="ZARO">
@@ -41,12 +41,8 @@
 
     <div class="login-card" id="loginCard">
       <h2>Entrar</h2>
-      <p class="hint">Solo mails autorizados. Después se puede abrir el dominio @zharo.</p>
+      <p class="hint">Solo mails autorizados.</p>
       <div id="g_btn_wrap"></div>
-      <div class="login-actions">
-        <button class="login-btn login-btn-primary" type="button" id="btnDev">Entrar en modo prueba</button>
-        <a class="login-btn login-btn-ghost" href="config.html">Configuración</a>
-      </div>
     </div>
 
     <div class="login-card hidden" id="homeCard">
@@ -56,32 +52,24 @@
       <div class="login-nav">
         <a class="login-btn login-btn-primary" href="cargar.html"><span class="ico">📝</span> Cargar cliente</a>
         <a class="login-btn login-btn-soft" href="casos.html"><span class="ico">📋</span> Mis consultas</a>
-        <a class="login-btn login-btn-ghost" href="config.html"><span class="ico">⚙️</span> Configuración</a>
       </div>
     </div>
 
     <p class="login-foot">ZHARO · cotización en vivo</p>
   </div>
 
-  <script src="js/config.js?v=priv2"></script>
-  <script src="js/auth.js?v=home1"></script>
-  <script src="js/ui.js?v=sec1"></script>
+  <script src="js/config.js?v=sec2"></script>
+  <script src="js/auth.js?v=sec2"></script>
+  <script src="js/ui.js?v=sec2"></script>
   <script>
     async function boot() {
-      await ZharoAuth.loadAllow();
-      if (ZharoConfig.isDev()) {
-        const b = document.getElementById("devBanner");
-        b.textContent = "MODO PRUEBA — sin Google real. Solo para Leo.";
-        b.classList.remove("hidden");
-      }
       const u = ZharoAuth.currentUser();
       if (u && ZharoAuth.isAllowed(u.email)) {
         document.getElementById("loginCard").classList.add("hidden");
         document.getElementById("homeCard").classList.remove("hidden");
         zharoPaintChrome("home");
-        const q = new URLSearchParams(location.search);
-        const next = q.get("next");
-        if (next && /^(cargar|casos|config)\.html$/.test(next)) location.href = next;
+        const next = new URLSearchParams(location.search).get("next");
+        if (next && /^[\w.-]+\.html(\?[\w=&%.-]*)?$/.test(next) && !/^index\.html/.test(next)) location.href = next;
         return;
       }
       function tryBtn() {
@@ -89,18 +77,6 @@
         else setTimeout(tryBtn, 200);
       }
       tryBtn();
-      const btnDev = document.getElementById("btnDev");
-      if (btnDev) btnDev.remove();                       // modo prueba desactivado
-      const _devOff = () => {
-        ZharoConfig.set("devMode", "1");
-        ZharoAuth.enterDev();
-        document.getElementById("loginCard").classList.add("hidden");
-        document.getElementById("homeCard").classList.remove("hidden");
-        const b = document.getElementById("devBanner");
-        b.textContent = "MODO PRUEBA — sin Google real. Solo para Leo.";
-        b.classList.remove("hidden");
-        zharoPaintChrome("home");
-      };
     }
     document.addEventListener("DOMContentLoaded", boot);
   </script>

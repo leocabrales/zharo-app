@@ -121,17 +121,9 @@ const ZharoSeguimiento = (() => {
   }
 
   async function pullGas(email) {
-    const token = idToken();
-    const exec = await execUrl();
-    if (!token || !exec) return { ok: false, skipped: true };
+    if (!idToken()) return { ok: false, skipped: true };
     try {
-      const u = new URL(exec);
-      u.searchParams.set("action", "get_seguimiento");
-      u.searchParams.set("id_token", token);
-      u.searchParams.set("t", String(Date.now()));
-      const r = await fetch(u.toString(), { method: "GET", cache: "no-store", mode: "cors", credentials: "omit", redirect: "follow" });
-      if (!r.ok) return { ok: false };
-      const data = await r.json();
+      const data = await ZharoConfig.gasCall("get_seguimiento");
       if (!data || data.ok !== true || !Array.isArray(data.items)) return { ok: false };
       const map = read(email);
       for (const it of data.items) {
@@ -149,26 +141,9 @@ const ZharoSeguimiento = (() => {
   }
 
   async function pushGas(caseId, row) {
-    const token = idToken();
-    const exec = await execUrl();
-    if (!token || !exec) return { ok: false, skipped: true };
+    if (!idToken()) return { ok: false, skipped: true };
     try {
-      const r = await fetch(exec, {
-        method: "POST",
-        cache: "no-store",
-        mode: "cors",
-        credentials: "omit",
-        headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify({
-          action: "set_seguimiento",
-          id_token: token,
-          case_id: caseId,
-          estado: row.estado,
-          nota: row.nota || "",
-        }),
-      });
-      if (!r.ok) return { ok: false };
-      const data = await r.json();
+      const data = await ZharoConfig.gasCall("set_seguimiento", { case_id: caseId, estado: row.estado, nota: row.nota || "" });
       return { ok: !!(data && data.ok) };
     } catch { return { ok: false }; }
   }

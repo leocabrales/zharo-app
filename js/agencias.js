@@ -15,18 +15,9 @@ const ZharoAgencias = (() => {
   }
 
   async function cargar() {
-    const t = token();
-    if (!t || typeof ZharoConfig === "undefined" || !ZharoConfig.gasExecUrl) return [];
+    if (!token() || typeof ZharoConfig === "undefined" || !ZharoConfig.gasCall) return [];
     try {
-      const exec = await ZharoConfig.gasExecUrl(false);
-      if (!exec) return [];
-      const u = new URL(exec);
-      u.searchParams.set("action", "agencias");
-      u.searchParams.set("id_token", t);
-      u.searchParams.set("t", String(Date.now()));
-      const r = await fetch(u.toString(), { cache: "no-store", mode: "cors", credentials: "omit", redirect: "follow" });
-      if (!r.ok) return [];
-      const d = await r.json();
+      const d = await ZharoConfig.gasCall("agencias");
       return (d && d.ok && Array.isArray(d.agencias)) ? d.agencias : [];
     } catch { return []; }
   }

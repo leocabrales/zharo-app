@@ -399,20 +399,12 @@ async function bootCargar() {
   $("max").onchange = e => { if (e.target.checked) $("neto").value = ""; };
 
   const out = $("resultBox");
-  async function doSend(copyOnly) {
+  async function doSend() {
     if (!validate()) { zharoToast("Revisá los campos"); return; }
     const data = readForm();
     const btn = $("send");
     btn.disabled = true;
     try {
-      if (copyOnly) {
-        const text = zharoBuildText(data);
-        await navigator.clipboard.writeText(text);
-        out.classList.remove("hidden");
-        out.innerHTML = `<div class="banner ok">Payload copiado</div><pre class="payload">${text.replace(/</g, "&lt;")}</pre>`;
-        zharoToast("Copiado");
-        return;
-      }
       if (typeof ZharoAviso !== "undefined") { try { await ZharoAviso.ask(); } catch (_) {} }
       const res = await zharoSubmitCase(data, user);
       // Solo hay cotización en vivo si el caso salió de verdad. Nunca inventar ofertas.
@@ -434,7 +426,6 @@ async function bootCargar() {
     }
   }
   $("send").onclick = () => doSend(false);
-  $("copy").onclick = () => doSend(true);
 }
 
 document.addEventListener("DOMContentLoaded", bootCargar);

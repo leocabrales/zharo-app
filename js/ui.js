@@ -12,30 +12,30 @@ function zharoToast(msg) {
   t._tm = setTimeout(() => t.classList.remove("show"), 2200);
 }
 
+// Escapa texto para meterlo en HTML (un solo helper para toda la app).
+function zharoEsc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+}
+function zharoSafeImg(u) {
+  return /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(String(u || "")) ? zharoEsc(u) : "";
+}
+
 function zharoPaintChrome(active) {
   const u = ZharoAuth.currentUser();
   const bar = document.getElementById("userbar");
   const dark = document.body.classList.contains("login-body");
   if (bar && u) {
+    const img = zharoSafeImg(u.picture);
+    const nombre = zharoEsc(u.name || u.email), mail = zharoEsc(u.email || "");
     if (dark) {
-      bar.innerHTML = `<div class="who">${u.picture ? `<img src="${u.picture}" alt="">` : ""}<div><span>${u.name || u.email}</span><small>${u.email || ""}</small></div></div>
+      bar.innerHTML = `<div class="who">${img ? `<img src="${img}" alt="" referrerpolicy="no-referrer">` : ""}<div><span>${nombre}</span><small>${mail}</small></div></div>
         <button type="button" id="btnLogout">Salir</button>`;
     } else {
-      bar.innerHTML = `${u.picture ? `<img src="${u.picture}" alt="">` : ""}<span>${u.name || u.email}</span>
+      bar.innerHTML = `${img ? `<img src="${img}" alt="" referrerpolicy="no-referrer">` : ""}<span>${nombre}</span>
         <button class="btn ghost" type="button" id="btnLogout" style="padding:6px 10px;font-size:12px">Salir</button>`;
     }
     const b = document.getElementById("btnLogout");
     if (b) b.onclick = () => ZharoAuth.logout();
-  }
-  if (ZharoConfig.isDev()) {
-    const host = document.getElementById("devBanner");
-    if (host) {
-      host.className = dark ? "login-dev" : "banner dev";
-      host.innerHTML = dark
-        ? "MODO PRUEBA — sin Google real. Solo para Leo. Sacalo desde Configuración."
-        : "⚠️ MODO PRUEBA — sin Google real. Solo para Leo. Sacalo desde Configuración.";
-      host.classList.remove("hidden");
-    }
   }
   document.querySelectorAll("[data-nav]").forEach(a => {
     if (a.getAttribute("data-nav") === active) a.classList.add("active");
@@ -57,15 +57,12 @@ function zharoBuildText(d) {
 }
 
 async function zharoSubmitCase(data, user) {
-  const cfg = ZharoConfig.all();
   const text = zharoBuildText(data);
   const caseId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ("c_" + Date.now().toString(36));
   const auto = [data.marca, data.modelo, data.version, data.anio].filter(Boolean).join(" ");
 
   const payload = {
     source: "zharo-web",
-    bot: "AgenteZharoWeb",
-    reply_mode: "web",
     case_id: caseId,
     from_name: user?.name || "",
     username: user?.email || "",
@@ -74,11 +71,6 @@ async function zharoSubmitCase(data, user) {
     date: Math.floor(Date.now() / 1000),
     form: data,
   };
-  // Solo incluir chat_id si el comercial lo configuró explícitamente (legacy).
-  // En modo web NO se responde por Telegram.
-  if (cfg.replyChatId) {
-    payload.chat_id = Number(cfg.replyChatId) || cfg.replyChatId;
-  }
 
   const saved = ZharoCasos.add({
     id: caseId,
@@ -103,7 +95,7 @@ async function zharoSubmitCase(data, user) {
     remote = { ok: false, skipped: false, error: "Tu sesión venció. Volvé a entrar.", unauthorized: true };
     return { saved, payload, remote, text, caseId };
   }
-  const pub = await zharoPublicSubmitTarget(cfg.statusBaseUrl);
+  const pub = { url: await ZharoConfig.gasExecUrl(false), contentType: "text/plain;charset=UTF-8" };
   if (pub.url) {
     try {
       const r = await fetch(pub.url, {
@@ -132,45 +124,6 @@ async function zharoSubmitCase(data, user) {
   }
   return { saved, payload, remote, text, caseId };
 }
-
-function zharoHttpsUrl(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== "https:" || !u.hostname) return "";
-    return raw;
-  } catch {
-    return "";
-  }
-}
-
-// text/plain no dispara preflight. application/json sí, y este endpoint no lo responde.
-function zharoPublicContentType(value) {
-  const raw = String(value || "").trim();
-  if (!raw || /^text\/plain\b/i.test(raw) || /^application\/json\b/i.test(raw)) {
-    return "text/plain;charset=UTF-8";
-  }
-  return raw;
-}
-
-async function zharoPublicSubmitTarget(statusBase) {
-  const base = String(statusBase || "").trim().replace(/\/$/, "");
-  if (!base) return { url: "", contentType: "" };
-  const desc = base + "/submit.json";
-  try {
-    const got = await ZharoConfig.fetchLiveJson(desc);
-    const data = got && got.json;
-    if (!got || !got.ok || !data || typeof data !== "object") return { url: "", contentType: "" };
-    const url = typeof data.url === "string" ? zharoHttpsUrl(data.url) : "";
-    if (!url) return { url: "", contentType: "" };
-    return { url, contentType: zharoPublicContentType(data.content_type) };
-  } catch (e) {
-    console.warn("submit.json", e && e.message ? e.message : e);
-    return { url: "", contentType: "" };
-  }
-}
-
 
 function zharoRegisterSW() {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
